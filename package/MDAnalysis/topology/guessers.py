@@ -1,106 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-Guessing unknown Topology information --- :mod:`MDAnalysis.topology.guessers`
-=============================================================================
-
-.. deprecated:: 2.8.0
-   The :mod:`MDAnalysis.topology.guessers` module will be removed in release 3.0.0.
-   It is deprecated in favor of the new Guessers API. See 
-   :mod:`MDAnalysis.guesser.default_guesser` for more details.
-
-In general `guess_atom_X` returns the guessed value for a single value,
-while `guess_Xs` will work on an array of many atoms.
-
-
-Example uses of guessers
-------------------------
-
-Guessing elements from atom names
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Currently, it is possible to guess elements from atom names using
-:func:`guess_atom_element` (or the synonymous :func:`guess_atom_type`). This can
-be done in the following manner::
-
-  import MDAnalysis as mda
-  from MDAnalysis.topology.guessers import guess_atom_element
-  from MDAnalysisTests.datafiles import PRM7
-
-  u = mda.Universe(PRM7)
-
-  print(u.atoms.names[1])  # returns the atom name H1
-
-  element = guess_atom_element(u.atoms.names[1])
-
-  print(element)  # returns element H
-
-In the above example, we take an atom named H1 and use
-:func:`guess_atom_element` to guess the element hydrogen (i.e. H). It is
-important to note that element guessing is not always accurate. Indeed in cases
-where the atom type is not recognised, we may end up with the wrong element.
-For example::
-
-  import MDAnalysis as mda
-  from MDAnalysis.topology.guessers import guess_atom_element
-  from MDAnalysisTests.datafiles import PRM19SBOPC
-
-  u = mda.Universe(PRM19SBOPC)
-
-  print(u.atoms.names[-1])  # returns the atom name EPW
-
-  element = guess_atom_element(u.atoms.names[-1])
-
-  print(element)  # returns element P
-
-Here we find that virtual site atom 'EPW' was given the element P, which
-would not be an expected result. We therefore always recommend that users
-carefully check the outcomes of any guessers.
-
-In some cases, one may want to guess elements for an entire universe and add
-this guess as a topology attribute. This can be done using :func:`guess_types`
-in the following manner::
-
-  import MDAnalysis as mda
-  from MDAnalysis.topology.guessers import guess_types
-  from MDAnalysisTests.datafiles import PRM7
-
-  u = mda.Universe(PRM7)
-
-  guessed_elements = guess_types(u.atoms.names)
-
-  u.add_TopologyAttr('elements', guessed_elements)
-
-  print(u.atoms.elements)  # returns an array of guessed elements
-
-More information on adding topology attributes can found in the `user guide`_.
-
-
-.. Links
-
-.. _user guide: https://www.mdanalysis.org/UserGuide/examples/constructing_universe.html#Adding-topology-attributes
-
-"""
 import numpy as np
 import warnings
 import re
@@ -119,52 +16,12 @@ deprecation_msg = (
 
 @deprecate(release="2.8.0", remove="3.0.0", message=deprecation_msg)
 def guess_masses(atom_types):
-    """Guess the mass of many atoms based upon their type
-
-    Parameters
-    ----------
-    atom_types
-      Type of each atom
-
-    Returns
-    -------
-    atom_masses : np.ndarray dtype float64
-    """
-    validate_atom_types(atom_types)
-    masses = np.array(
-        [get_atom_mass(atom_t) for atom_t in atom_types], dtype=np.float64
-    )
-    return masses
+    pass
 
 
 @deprecate(release="2.8.0", remove="3.0.0", message=deprecation_msg)
 def validate_atom_types(atom_types):
-    """Vaildates the atom types based on whether they are available in our tables
-
-    Parameters
-    ----------
-    atom_types
-      Type of each atom
-
-    Returns
-    -------
-    None
-
-    .. versionchanged:: 0.20.0
-       Try uppercase atom type name as well
-    """
-    for atom_type in np.unique(atom_types):
-        try:
-            tables.masses[atom_type]
-        except KeyError:
-            try:
-                tables.masses[atom_type.upper()]
-            except KeyError:
-                warnings.warn(
-                    "Failed to guess the mass for the following atom types: {}".format(
-                        atom_type
-                    )
-                )
+    pass
 
 
 @deprecate(release="2.8.0", remove="3.0.0", message=deprecation_msg)
@@ -229,16 +86,12 @@ def guess_atom_element(atomname):
     try:
         return tables.atomelements[atomname.upper()]
     except KeyError:
-        # strip symbols
         no_symbols = re.sub(SYMBOLS, "", atomname)
 
-        # split name by numbers
         no_numbers = re.split(NUMBERS, no_symbols)
         no_numbers = list(filter(None, no_numbers))  # remove ''
-        # if no_numbers is not empty, use the first element of no_numbers
         name = no_numbers[0].upper() if no_numbers else ""
 
-        # just in case
         if name in tables.atomelements:
             return tables.atomelements[name]
 
@@ -253,7 +106,6 @@ def guess_atom_element(atomname):
                 return name[0]
             name = name[:-1]  # probably element is on left not right
 
-        # if it's numbers
         return no_symbols
 
 
@@ -321,7 +173,6 @@ def guess_bonds(atoms, coords, box=None, **kwargs):
        :math:`O(n^2)`.  *vdwradii* argument now augments table list
        rather than replacing entirely.
     """
-    # why not just use atom.positions?
     if len(atoms) != len(coords):
         raise ValueError("'atoms' and 'coord' must be the same length")
 
@@ -332,10 +183,8 @@ def guess_bonds(atoms, coords, box=None, **kwargs):
     if user_vdwradii:  # this should make algo use their values over defaults
         vdwradii.update(user_vdwradii)
 
-    # Try using types, then elements
     atomtypes = atoms.types
 
-    # check that all types have a defined vdw
     if not all(val in vdwradii for val in set(atomtypes)):
         raise ValueError(
             (
@@ -351,9 +200,6 @@ def guess_bonds(atoms, coords, box=None, **kwargs):
     if box is not None:
         box = np.asarray(box)
 
-    # to speed up checking, calculate what the largest possible bond
-    # atom that would warrant attention.
-    # then use this to quickly mask distance results later
     max_vdw = max([vdwradii[t] for t in atomtypes])
 
     bonds = []
@@ -424,8 +270,6 @@ def guess_dihedrals(angles):
 
     for b in angles:
         a_tup = tuple([a.index for a in b])  # angle as tuple of numbers
-        # if searching with b[0], want tuple of (b[2], b[1], b[0], +new)
-        # search the first and last atom of each angle
         for atom, prefix in zip(
             [b.atoms[0], b.atoms[-1]], [a_tup[::-1], a_tup]
         ):
@@ -461,13 +305,9 @@ def guess_improper_dihedrals(angles):
 
     for b in angles:
         atom = b[1]  # select middle atom in angle
-        # start of improper tuple
         a_tup = tuple([b[a].index for a in [1, 2, 0]])
-        # if searching with b[1], want tuple of (b[1], b[2], b[0], +new)
-        # search the first and last atom of each angle
         for other_b in atom.bonds:
             other_atom = other_b.partner(atom)
-            # if this atom isn't in the angle I started with
             if not other_atom in b:
                 desc = a_tup + (other_atom.index,)
                 if desc[0] > desc[-1]:
@@ -515,53 +355,14 @@ def guess_atom_charge(atomname):
 
     .. Warning:: Not implemented; simply returns 0.
     """
-    # TODO: do something slightly smarter, at least use name/element
     return 0.0
 
 
 @deprecate(release="2.8.0", remove="3.0.0", message=deprecation_msg)
 def guess_aromaticities(atomgroup):
-    """Guess aromaticity of atoms using RDKit
-
-    Parameters
-    ----------
-    atomgroup : mda.core.groups.AtomGroup
-        Atoms for which the aromaticity will be guessed
-
-    Returns
-    -------
-    aromaticities : numpy.ndarray
-        Array of boolean values for the aromaticity of each atom
-
-
-    .. versionadded:: 2.0.0
-    """
-    mol = atomgroup.convert_to("RDKIT")
-    return np.array([atom.GetIsAromatic() for atom in mol.GetAtoms()])
+    pass
 
 
 @deprecate(release="2.8.0", remove="3.0.0", message=deprecation_msg)
 def guess_gasteiger_charges(atomgroup):
-    """Guess Gasteiger partial charges using RDKit
-
-    Parameters
-    ----------
-    atomgroup : mda.core.groups.AtomGroup
-        Atoms for which the charges will be guessed
-
-    Returns
-    -------
-    charges : numpy.ndarray
-        Array of float values representing the charge of each atom
-
-
-    .. versionadded:: 2.0.0
-    """
-    mol = atomgroup.convert_to("RDKIT")
-    from rdkit.Chem.rdPartialCharges import ComputeGasteigerCharges
-
-    ComputeGasteigerCharges(mol, throwOnParamFailure=True)
-    return np.array(
-        [atom.GetDoubleProp("_GasteigerCharge") for atom in mol.GetAtoms()],
-        dtype=np.float32,
-    )
+    pass

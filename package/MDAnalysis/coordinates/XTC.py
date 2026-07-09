@@ -1,36 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-XTC trajectory files --- :mod:`MDAnalysis.coordinates.XTC`
-==========================================================
-
-Read and write GROMACS XTC trajectories.
-
-See Also
---------
-MDAnalysis.coordinates.TRR: Read and write GROMACS TRR trajectory files.
-MDAnalysis.coordinates.XDR: BaseReader/Writer for XDR based formats
-"""
 
 import errno
 from . import base
@@ -40,14 +7,6 @@ from ..lib.mdamath import triclinic_vectors, triclinic_box
 
 
 class XTCWriter(XDRBaseWriter):
-    """Writer for the Gromacs XTC trajectory format.
-
-    XTC is a compressed trajectory format from Gromacs. The trajectory is saved
-    with reduced precision (3 decimal places by default) compared to other
-    lossless formarts like TRR and DCD. The main advantage of XTC files is that
-    they require significantly less disk space and the loss of precision is
-    usually not a problem.
-    """
 
     format = "XTC"
     multiframe = True
@@ -104,11 +63,9 @@ class XTCWriter(XDRBaseWriter):
            Use AtomGroup or Universe as an input instead.
         """
         try:
-            # Atomgroup?
             ts = ag.ts
         except AttributeError:
             try:
-                # Universe?
                 ts = ag.trajectory.ts
             except AttributeError:
                 errmsg = "Input obj is neither an AtomGroup or Universe"
@@ -127,30 +84,11 @@ class XTCWriter(XDRBaseWriter):
             dimensions = self.convert_dimensions_to_unitcell(ts, inplace=False)
 
         box = triclinic_vectors(dimensions)
-        # libmdaxdr will multiply the coordinates by precision. This means for
-        # a precision of 3 decimal places we need to pass 1000.0 to the xdr
-        # library.
         precision = 10.0**self.precision
         self._xdr.write(xyz, box, step, time, precision)
 
 
 class XTCReader(XDRBaseReader):
-    """Reader for the Gromacs XTC trajectory format.
-
-    XTC is a compressed trajectory format from Gromacs. The trajectory is saved
-    with reduced precision (3 decimal places) compared to other lossless
-    formarts like TRR and DCD. The main advantage of XTC files is that they
-    require significantly less disk space and the loss of precision is usually
-    not a problem.
-
-    Notes
-    -----
-    See :ref:`Notes on offsets <offsets-label>` for more information about
-    offsets.
-
-
-
-    """
 
     format = "XTC"
     units = {"time": "ps", "length": "nm"}

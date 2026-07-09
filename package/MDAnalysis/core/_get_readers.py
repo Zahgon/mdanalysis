@@ -1,24 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- http://www.MDAnalysis.org
-# Copyright (c) 2006-2015 Naveen Michaud-Agrawal, Elizabeth J. Denning, Oliver Beckstein
-# and contributors (see AUTHORS for the full list)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""Functions for fetching Readers
-
-These functions officially live in in topology/core (parsers) and
-coordinates/core (all others).  They are declared here to avoid
-circular imports.
-
-"""
 import copy
 import inspect
 
@@ -81,21 +60,17 @@ def get_reader_for(filename, format=None):
     .. versionchanged:: 1.0.0
        Added format_hint functionalityx
     """
-    # check if format is actually a Reader
     if inspect.isclass(format):
         return format
 
-    # ChainReader gets returned even if format is specified
     if _READER_HINTS["CHAIN"](filename):
         format = "CHAIN"
-    # Only guess if format is not specified
     if format is None:
         for fmt_name, test in _READER_HINTS.items():
             if test(filename):
                 format = fmt_name
                 break
         else:  # hits else if for loop completes
-            # else let the guessing begin!
             format = util.guess_format(filename)
     format = format.upper()
     try:
@@ -171,10 +146,6 @@ def get_writer_for(filename, format=None, multiframe=None):
         try:
             root, ext = util.get_ext(filename)
         except (TypeError, AttributeError):
-            # An AttributeError is raised if filename cannot
-            # be manipulated as a string.
-            # A TypeError is raised in py3.6
-            # "TypeError: expected str, bytes or os.PathLike object"
             errmsg = f'File format could not be guessed from "{filename}"'
             raise ValueError(errmsg) from None
         else:
@@ -191,7 +162,6 @@ def get_writer_for(filename, format=None, multiframe=None):
 
     format = format.upper()
     if multiframe is None:
-        # Multiframe takes priority, else use singleframe
         options = copy.copy(
             _SINGLEFRAME_WRITERS
         )  # do copy to avoid changing in place
@@ -243,7 +213,6 @@ def get_parser_for(filename, format=None):
     if inspect.isclass(format):
         return format
 
-    # Only guess if format is not provided
     if format is None:
         for fmt_name, test in _PARSER_HINTS.items():
             if test(filename):

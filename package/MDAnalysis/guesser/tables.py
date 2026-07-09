@@ -1,50 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-MDAnalysis topology tables
-==========================
-
-The module contains static lookup tables for atom typing etc. The
-tables are dictionaries that are indexed by the element.
-
-.. autodata:: atomelements
-.. autodata:: masses
-.. autodata:: vdwradii
-
-The original raw data are stored as multi-line strings that are
-translated into dictionaries with :func:`kv2dict`. In the future,
-these tables might be moved into external data files; see
-:func:`kv2dict` for explanation of the file format.
-
-.. autofunction:: kv2dict
-
-The raw tables are stored in the strings
-
-.. autodata:: TABLE_ATOMELEMENTS
-.. autodata:: TABLE_MASSES
-.. autodata:: TABLE_VDWRADII
-"""
 
 from typing import Any
 
@@ -78,8 +32,6 @@ def kv2dict(s, convertor: Any = str):
     return d
 
 
-#: Table with hard-coded special atom names, used for guessing atom types
-#: with :func:`MDAnalysis.topology.core.guess_atom_element`.
 TABLE_ATOMELEMENTS = """
 # translation of atomnames to types/element
 # based on CHARMM and AMBER usage with a little bit of GROMOS (and PROPKA)
@@ -170,18 +122,13 @@ MW           DUMMY
 # topology.core.guess_atom_elements()
 """
 
-#: Dictionary with hard-coded special atom names, used for guessing atom types
-#: with :func:`MDAnalysis.topology.core.guess_atom_type`.
 atomelements = kv2dict(TABLE_ATOMELEMENTS)
 
-# fmt: off
 elements = ['H',
             'LI', 'BE', 'B', 'C', 'N', 'O', 'F',
             'NA', 'MG', 'AL', 'P', 'SI', 'S', 'CL',
             'K']
-# fmt: on
 
-#: Plain-text table with atomic masses in u.
 TABLE_MASSES = """
 # masses for elements in atomic units (u)
 # (taken from CHARMM and Gromacs atommass.dat)
@@ -302,11 +249,8 @@ Zr    91.224
 DUMMY 0.0
 """
 
-#: Dictionary table with atomic masses in u, indexed by the element from
-#: :data:`atomelements`.
 masses = kv2dict(TABLE_MASSES, convertor=float)
 
-#: Plain-text table with vdw radii.
 TABLE_VDWRADII = r"""
 # Van der Waals radii taken from
 # [1] Bondi, A. (1964). "Van der Waals Volumes and Radii".
@@ -375,12 +319,8 @@ RA   2.83
 U    1.86
 """
 
-#: Dictionary table with vdw radii, indexed by the element from
-#: :data:`atomelements`.
-#: .. SeeAlso:: :func:`MDAnalysis.topology.core.guess_bonds`
 vdwradii = kv2dict(TABLE_VDWRADII, convertor=float)
 
-# fmt: off
 Z2SYMB = {1: 'H',                                                                2: 'He',
           3: 'Li',   4: 'Be',  5: 'B',   6: 'C',   7: 'N',   8: 'O',   9: 'F',  10: 'Ne',
           11: 'Na', 12: 'Mg', 13: 'Al', 14: 'Si', 15: 'P',  16: 'S',  17: 'Cl', 18: 'Ar',
@@ -397,14 +337,9 @@ Z2SYMB = {1: 'H',                                                               
           99: 'Es', 100: 'Fm', 101: 'Md', 102: 'No', 103: 'Lr', 104: 'Rf', 105: 'Db',
           106: 'Sg', 107: 'Bh', 108: 'Hs', 109: 'Mt', 110: 'Ds', 111: 'Rg', 112: 'Cn',
           113: 'Nh', 114: 'Fl', 115: 'Mc', 116: 'Lv', 117: 'Ts', 118: 'Og'}
-# fmt: on
 
 SYMB2Z = {v: k for k, v in Z2SYMB.items()}
 
-# Conversion between SYBYL atom types and corresponding elements
-# Tripos MOL2 file format:
-#   https://web.archive.org/web/*/http://chemyang.ccnu.edu.cn/ccb/server/AIMMS/mol2.pdf
-# fmt: off
 SYBYL2SYMB = {
     "H": "H", "H.spc": "H", "H.t3p": "H",
     "C.3": "C", "C.2": "C", "C.1": "C", "C.ar": "C", "C.cat": "C",
@@ -436,4 +371,3 @@ SYBYL2SYMB = {
     "Mo": "Mo",
     "Sn": "Sn",
 }
-# fmt: on

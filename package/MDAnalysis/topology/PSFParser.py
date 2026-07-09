@@ -1,48 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-PSF topology parser
-===================
-
-Reads a CHARMM/NAMD/XPLOR PSF_ file to build the system. The topology will
-contain atom IDs, segids, residue IDs, residue names, atom names, atom types,
-charges and masses. Bonds, angles, dihedrals and impropers are also read from
-the file.
-
-It reads both standard and extended ("EXT") PSF formats and can also parse NAMD
-space-separated "PSF" file variants.
-
-.. _PSF: http://www.charmm.org/documentation/c35b1/struct.html
-
-Classes
--------
-
-.. autoclass:: PSFParser
-   :members:
-   :inherited-members:
-
-"""
 import logging
 import functools
 from math import ceil
@@ -72,28 +28,6 @@ logger = logging.getLogger("MDAnalysis.topology.PSF")
 
 
 class PSFParser(TopologyReaderBase):
-    """Read topology information from a CHARMM/NAMD/XPLOR PSF_ file.
-
-    Creates a Topology with the following Attributes:
-    - ids
-    - names
-    - types
-    - masses
-    - charges
-    - resids
-    - resnames
-    - segids
-    - bonds
-    - angles
-    - dihedrals
-    - impropers
-
-    .. _PSF: http://www.charmm.org/documentation/c35b1/struct.html
-
-
-    .. versionchanged:: 2.8.0
-       PSFParser now reads string resids and converts them to integers.
-    """
 
     format = "PSF"
 
@@ -104,7 +38,6 @@ class PSFParser(TopologyReaderBase):
         -------
         MDAnalysis *Topology* object
         """
-        # Open and check psf validity
         with openany(self.filename) as psffile:
             header = next(psffile)
             if not header.startswith("PSF"):
@@ -128,7 +61,6 @@ class PSFParser(TopologyReaderBase):
                 err = "{0} is not a valid PSF file".format(self.filename)
                 logger.error(err)
                 raise ValueError(err)
-            # psfremarks = [psffile.next() for i in range(int(title[0]))]
             for _ in range(int(title[0])):
                 next(psffile)
             logger.debug(
@@ -136,17 +68,12 @@ class PSFParser(TopologyReaderBase):
                 "".format(self.filename, self._format)
             )
 
-            # Atoms first and mandatory
             top = self._parse_sec(psffile, ("NATOM", 1, 1, self._parseatoms))
-            # Then possibly other sections
             sections = (
-                # ("atoms", ("NATOM", 1, 1, self._parseatoms)),
                 (Bonds, ("NBOND", 2, 4, self._parsesection)),
                 (Angles, ("NTHETA", 3, 3, self._parsesection)),
                 (Dihedrals, ("NPHI", 4, 2, self._parsesection)),
                 (Impropers, ("NIMPHI", 4, 2, self._parsesection)),
-                # ("donors", ("NDON", 2, 4, self._parsesection)),
-                # ("acceptors", ("NACC", 2, 4, self._parsesection))
             )
 
             try:
@@ -154,7 +81,6 @@ class PSFParser(TopologyReaderBase):
                     next(psffile)
                     top.add_TopologyAttr(attr(self._parse_sec(psffile, info)))
             except StopIteration:
-                # Reached the end of the file before we expected
                 for attr in (Bonds, Angles, Dihedrals, Impropers):
                     if not hasattr(top, attr.attrname):
                         top.add_TopologyAttr(attr([]))
@@ -173,17 +99,14 @@ class PSFParser(TopologyReaderBase):
         while header.strip() == "":
             header = next(psffile)
         header = header.split()
-        # Get the number
         num = float(header[0])
         sect_type = header[1].strip("!:")
-        # Make sure the section type matches the desc
         if not sect_type == desc:
             err = "Expected section {0} but found {1}" "".format(
                 desc, sect_type
             )
             logger.error(err)
             raise ValueError(err)
-        # Now figure out how many lines to read
         numlines = int(ceil(num / per_line))
 
         psffile_next = functools.partial(next, psffile)
@@ -239,7 +162,6 @@ class PSFParser(TopologyReaderBase):
         take the same approach.
 
         """
-        # how to partition the line into the individual atom components
         atom_parsers = {
             "STANDARD": lambda l: (
                 l[:8],
@@ -251,7 +173,6 @@ class PSFParser(TopologyReaderBase):
                 l[34:48],
                 l[48:62],
             ),
-            # l[62:70], l[70:84], l[84:98] ignore IMOVE, ECH and EHA,
             "EXTENDED": lambda l: (
                 l[:10],
                 l[11:19].strip() or "SYSTEM",
@@ -262,11 +183,9 @@ class PSFParser(TopologyReaderBase):
                 l[52:66],
                 l[66:70],
             ),
-            # l[70:78],  l[78:84], l[84:98] ignore IMOVE, ECH and EHA,
             "NAMD": lambda l: l.split()[:8],
         }
         atom_parser = atom_parsers[self._format]
-        # once partitioned, assigned each component the correct type
         set_type = lambda x: (
             int(x[0]) - 1,
             x[1] or "SYSTEM",
@@ -278,18 +197,8 @@ class PSFParser(TopologyReaderBase):
             float(x[7]),
         )
 
-        # Oli: I don't think that this is the correct OUTPUT format:
-        #   psf_atom_format = "   %5d %4s %4d %4s %-4s %-4s %10.6f      %7.4f%s\n"
-        # It should be rather something like:
-        #   psf_ATOM_format = '%(iatom)8d %(segid)4s %(resid)-4d %(resname)4s '+\
-        #                     '%(name)-4s %(type)4s %(charge)-14.6f%(mass)-14.4f%(imove)8d\n'
 
-        # source/psfres.src (CHEQ and now can be used for CHEQ EXTended), see comments above
-        #   II,LSEGID,LRESID,LRES,TYPE(I),IAC(I),CG(I),AMASS(I),IMOVE(I),ECH(I),EHA(I)
-        #  (I8,1X,A4, 1X,A4,  1X,A4,  1X,A4,  1X,I4,  1X,2G14.6,     I8,   2G14.6)
-        #   0:8   9:13   14:18   19:23   24:28   29:33   34:48 48:62 62:70 70:84 84:98
 
-        # Allocate arrays
         atomids = np.zeros(numlines, dtype=np.int32)
         segids = np.zeros(numlines, dtype=object)
         resids = np.zeros(numlines, dtype=np.int32)
@@ -309,8 +218,6 @@ class PSFParser(TopologyReaderBase):
             try:
                 vals = set_type(atom_parser(line))
             except ValueError:
-                # last ditch attempt: this *might* be a NAMD/VMD
-                # space-separated "PSF" file from VMD version < 1.9.1
                 atom_parser = atom_parsers["NAMD"]
                 vals = set_type(atom_parser(line))
                 logger.warning(
@@ -332,24 +239,19 @@ class PSFParser(TopologyReaderBase):
             charges[i] = vals[6]
             masses[i] = vals[7]
 
-        # Atom
         atomids = Atomids(atomids)
         atomnames = Atomnames(atomnames)
         atomtypes = Atomtypes(atomtypes)
         charges = Charges(charges)
         masses = Masses(masses)
 
-        # Residue
-        # resids, resnames
         residx, (new_resids, new_resnames, perres_segids) = change_squash(
             (resids, resnames, segids), (resids, resnames, segids)
         )
-        # transform from atom:Rid to atom:Rix
         residueids = Resids(new_resids)
         residuenums = Resnums(new_resids.copy())
         residuenames = Resnames(new_resnames)
 
-        # Segment
         segidx, perseg_segids = squash_by(perres_segids)[:2]
         segids = Segids(perseg_segids)
 
@@ -374,12 +276,3 @@ class PSFParser(TopologyReaderBase):
 
         return top
 
-    def _parsesection(self, lines, atoms_per, numlines):
-        section = []
-
-        for i in range(numlines):
-            # Subtract 1 from each number to ensure zero-indexing for the atoms
-            fields = np.int64(lines().split()) - 1
-            for j in range(0, len(fields), atoms_per):
-                section.append(tuple(fields[j : j + atoms_per]))
-        return section

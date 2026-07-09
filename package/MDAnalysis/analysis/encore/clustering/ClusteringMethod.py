@@ -1,51 +1,9 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-clustering frontend --- :mod:`MDAnalysis.analysis.encore.clustering.ClusteringMethod`
-=====================================================================================
-
-The module defines classes for interfacing to various clustering algorithms.
-One has been implemented natively, and will always be available, while
-others are available only if scikit-learn is installed
-
-:Author: Matteo Tiberti, Wouter Boomsma, Tone Bengtsen
-
-.. versionadded:: 0.16.0
-
-.. deprecated:: 2.8.0
-   This module is deprecated in favour of the 
-   MDAKit `mdaencore <https://mdanalysis.org/mdaencore/>`_ and will be removed
-   in MDAnalysis 3.0.0.
-
-"""
 import numpy as np
 import warnings
 import logging
 
-# Import native affinity propagation implementation
 from . import affinityprop
 
-# Attempt to import scikit-learn clustering algorithms
 try:
     import sklearn.cluster
 except ImportError:
@@ -60,23 +18,11 @@ except ImportError:
 
 
 def encode_centroid_info(clusters, cluster_centers_indices):
-    """
-    Adjust cluster indices to include centroid information
-    as described in documentation for ClusterCollection
-    """
-    values, indices = np.unique(clusters, return_inverse=True)
-    for c_center in cluster_centers_indices:
-        if clusters[c_center] != c_center:
-            values[indices[c_center]] = c_center
-    return values[indices]
+    pass
 
 
 class ClusteringMethod(object):
-    """
-    Base class for any Clustering Method
-    """
 
-    # Whether the method accepts a distance matrix
     accepts_distance_matrix = True
 
     def __call__(self, x):
@@ -103,9 +49,6 @@ class ClusteringMethod(object):
 
 
 class AffinityPropagationNative(ClusteringMethod):
-    """
-    Interface to the natively implemented Affinity propagation procedure.
-    """
 
     def __init__(
         self,
@@ -181,10 +124,6 @@ class AffinityPropagationNative(ClusteringMethod):
 if sklearn:
 
     class AffinityPropagation(ClusteringMethod):
-        """
-        Interface to the Affinity propagation clustering procedure implemented
-        in sklearn.
-        """
 
         def __init__(
             self,
@@ -252,7 +191,6 @@ if sklearn:
                 )
             )
 
-            # Convert from distance matrix to similarity matrix
             similarity_matrix = distance_matrix.as_array() * -1
             clusters = self.ap.fit_predict(similarity_matrix)
             clusters = encode_centroid_info(
@@ -262,9 +200,6 @@ if sklearn:
             return clusters
 
     class DBSCAN(ClusteringMethod):
-        """
-        Interface to the DBSCAN clustering procedure implemented in sklearn.
-        """
 
         def __init__(
             self,
@@ -338,8 +273,6 @@ if sklearn:
             clusters = self.dbscan.fit_predict(distance_matrix.as_array())
             if np.min(clusters == -1):
                 clusters += 1
-            # No centroid information is provided by DBSCAN, so we just
-            # pick random members
             cluster_representatives = np.unique(clusters, return_index=True)[1]
             clusters = encode_centroid_info(clusters, cluster_representatives)
 
@@ -347,7 +280,6 @@ if sklearn:
 
     class KMeans(ClusteringMethod):
 
-        # Whether the method accepts a distance matrix
         accepts_distance_matrix = False
 
         """

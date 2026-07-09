@@ -1,38 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""\
-XDR based trajectory files --- :mod:`MDAnalysis.coordinates.XDR`
-================================================================
-
-This module contains helper function and classes to read the XTC and TRR file
-formats.
-
-See Also
---------
-MDAnalysis.coordinates.XTC: Read and write GROMACS XTC trajectory files.
-MDAnalysis.coordinates.TRR: Read and write GROMACS TRR trajectory files.
-MDAnalysis.lib.formats.libmdaxdr: Low level xdr format reader
-"""
 
 import errno
 import numpy as np
@@ -85,46 +50,12 @@ def read_numpy_offsets(filename):
     try:
         return {k: v for k, v in np.load(filename).items()}
 
-    #  `ValueError` is encountered when the offset file is corrupted.
     except (ValueError, IOError):
         warnings.warn(f"Failed to load offsets file {filename}\n")
         return False
 
 
 class XDRBaseReader(base.ReaderBase):
-    """Base class for libmdaxdr file formats xtc and trr
-
-    This class handles integration of XDR based formats into MDAnalysis. The
-    XTC and TRR classes only implement `_write_next_frame` and
-    `_frame_to_ts`.
-
-    .. _offsets-label:
-
-    Notes
-    -----
-    XDR based readers store persistent offsets on disk. The offsets are used to
-    enable access to random frames efficiently. These offsets will be generated
-    automatically the  first time the  trajectory is opened.  Generally offsets
-    are stored  in hidden  `*_offsets.npz` files.  Afterwards opening  the same
-    file again is fast. It sometimes can happen that the stored offsets get out
-    off sync with the trajectory they refer to. For this the offsets also store
-    the number of atoms, size of the file and last modification time. If any of
-    them change  the offsets are recalculated.  Writing of the offset  file can
-    fail when the  directory where the trajectory file resides  is not writable
-    or if the  disk is full. In this  case a warning message will  be shown but
-    the offsets will nevertheless be used during the lifetime of the trajectory
-    Reader. However, the  next time the trajectory is opened,  the offsets will
-    have to be rebuilt again.
-
-    .. versionchanged:: 1.0.0
-       XDR offsets read from trajectory if offsets file read-in fails
-    .. versionchanged:: 2.0.0
-       Add a InterProcessLock when generating offsets
-    .. versionchanged:: 2.4.0
-       Use a direct read into ts attributes
-    .. versionchanged:: 2.9.0
-       Changed fasteners.InterProcessLock() to filelock.FileLock
-    """
 
     @store_init_arguments
     def __init__(
@@ -186,7 +117,6 @@ class XDRBaseReader(base.ReaderBase):
         self.ts = self._Timestep(self.n_atoms, **self._ts_kwargs)
         self._frame = 0
         self._frame_to_ts(frame, self.ts)
-        # these should only be initialized once
         self.ts.dt = dt
         self.ts.dimensions = triclinic_box(*frame.box)
         if self.convert_units:
@@ -210,7 +140,6 @@ class XDRBaseReader(base.ReaderBase):
         fname = offsets_filename(self.filename)
         lock_name = offsets_filename(self.filename, ending="lock")
 
-        #  check if the location of the lock is writable.
         try:
             with FileLock(lock_name) as filelock:
                 pass
@@ -230,12 +159,6 @@ class XDRBaseReader(base.ReaderBase):
                 self._read_offsets(store=True)
                 return
 
-            # if offsets file read correctly, data will be a dictionary of offsets
-            # if not, data will be False
-            # if False, offsets should be read from the trajectory
-            # this warning can be avoided by loading Universe like:
-            # u = mda.Universe(data.TPR, data.XTC, refresh_offsets=True)
-            # refer to Issue #1893
             data = read_numpy_offsets(fname)
             if not data:
                 warnings.warn(
@@ -254,7 +177,6 @@ class XDRBaseReader(base.ReaderBase):
                 size_ok = getsize(self.filename) == data["size"]
                 n_atoms_ok = self._xdr.n_atoms == data["n_atoms"]
             except KeyError:
-                # we tripped over some old offset formated file
                 pass
 
             if not (ctime_ok and size_ok and n_atoms_ok):
@@ -286,8 +208,7 @@ class XDRBaseReader(base.ReaderBase):
 
     @property
     def n_frames(self):
-        """number of frames in trajectory"""
-        return len(self._xdr)
+        pass
 
     def _reopen(self):
         """reopen trajectory"""
@@ -296,7 +217,6 @@ class XDRBaseReader(base.ReaderBase):
         offsets = self._xdr.offsets.copy()
         self._xdr.close()
         self._xdr.open(self.filename.encode("utf-8"), "r")
-        # only restore in case we actually had offsets
         if len(offsets) != 0:
             self._xdr.set_offsets(offsets)
 
@@ -323,7 +243,6 @@ class XDRBaseReader(base.ReaderBase):
 
 
 class XDRBaseWriter(base.WriterBase):
-    """Base class for libmdaxdr file formats xtc and trr"""
 
     def __init__(
         self, filename, n_atoms, convert_units=True, dt=None, **kwargs

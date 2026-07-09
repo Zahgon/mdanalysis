@@ -1,51 +1,6 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-# TPR parser and tpr support module
-# Copyright (c) 2011 Zhuyi Xue
-# Released under the  Lesser GNU Public Licence, v2.1+
 
-"""
-Utilities for the TPRParser
-===========================
-
-Function calling order::
-
-   (TPRParser.py call do_mtop)
-   do_mtop -> do_symtab
-           -> do_ffparams -> do_iparams
-           -> do_moltype  -> do_atoms  -> do_atom
-                                       -> do_resinfo
-                          -> do_ilists
-                          -> do_block
-                          -> do_blocka
-           -> do_molblock
-
-Then compose the stuffs in the format :class:`MDAnalysis.Universe` reads in.
-
-The module also contains the :func:`do_inputrec` to read the TPR header with.
-"""
 
 import numpy as np
 from mda_xdrlib import xdrlib
@@ -76,23 +31,11 @@ from ...core.topologyattrs import (
 
 
 class TPXUnpacker(xdrlib.Unpacker):
-    """
-    Extend the standard XDR unpacker for the specificity of TPX files.
-    """
     def __init__(self, data):
         super().__init__(data)
         self._buf = self.get_buffer()
 
-    # The parent class uses a dunder attribute to store the
-    # cursor position. This property makes it easier to manipulate
-    # this attribute that is otherwise "protected".
-    @property
-    def _pos(self):
-        return self.get_position()
 
-    @_pos.setter
-    def _pos(self, value):
-        self.set_position(value)
 
     def _unpack_value(self, item_size, struct_template):
         start_position = self._pos
@@ -112,8 +55,6 @@ class TPXUnpacker(xdrlib.Unpacker):
         return self.unpack_uint()
 
     def unpack_uchar(self):
-        # TPX files prior to gromacs 2020 (tpx version < 119) use unsigned ints
-        # (4 bytes) instead of unsigned chars.
         return self._unpack_value(4, '>I')
 
     def do_string(self):
@@ -131,13 +72,6 @@ class TPXUnpacker(xdrlib.Unpacker):
 
 
 class TPXUnpacker2020(TPXUnpacker):
-    """
-    Unpacker for TPX files from and later than gromacs 2020.
-
-    A new implementation of the serializer (InMemorySerializer), introduced in
-    gromacs 2020, changes le meaning of some types in the file body (the header
-    keep using the previous implementation of the serializer).
-    """
     @classmethod
     def from_unpacker(cls, unpacker):
         new_unpacker = cls(unpacker.get_buffer())
@@ -162,13 +96,9 @@ class TPXUnpacker2020(TPXUnpacker):
         return content
 
     def unpack_ushort(self):
-        # The InMemorySerializer implements ushort according to the XDR standard
-        # on the contrary to the IO serializer.
         return self._unpack_value(2, '>H')
 
     def unpack_uchar(self):
-        # The InMemorySerializer implements uchar according to the XDR standard
-        # on the contrary to the IO serializer.
         return self._unpack_value(1, '>B')
 
     def do_string(self):
@@ -199,8 +129,7 @@ def ndo_rvec(data, n):
 
 
 def ndo_ivec(data, n):
-    """mimic of gmx_fio_ndo_rvec in gromacs"""
-    return [data.unpack_farray(setting.DIM, data.unpack_int) for i in range(n)]
+    pass
 
 
 def fileVersion_err(fver):
@@ -223,7 +152,6 @@ def define_unpack_real(prec, data):
 def read_tpxheader(data):
     """this function is now compatible with do_tpxheader in tpxio.cpp
     """
-    # Last compatibility check with gromacs-2016
     ver_str = data.do_string()  # version string e.g. VERSION 4.0.5
     if not ver_str.startswith(b'VERSION'):
         raise ValueError('Input does not look like a TPR file.')
@@ -232,19 +160,12 @@ def read_tpxheader(data):
     fileVersion = data.unpack_int()  # version of tpx file
     fileVersion_err(fileVersion)
 
-    # This is for backward compatibility with development version 77-79 where
-    # the tag was, mistakenly, placed before the generation.
-    # These versions are development versions between the 4.5 and 4.6 series.
     if 77 <= fileVersion <= 79:
         data.unpack_int()  # the value is 8, but haven't found the
         file_tag = data.do_string()
 
     fileGeneration = data.unpack_int() if fileVersion >= 26 else 0  # generation of tpx file, e.g. 17
 
-    # Versions before 77 don't have the tag, set it to TPX_TAG_RELEASE file_tag
-    # file_tag is used for comparing with tpx_tag. Only tpr files with a
-    # tpx_tag from a lower or the same version of gromacs code can be parsed by
-    # the tpxio.c
 
     file_tag = data.do_string() if fileVersion >= 81 else setting.TPX_TAG_RELEASE
 
@@ -252,14 +173,11 @@ def read_tpxheader(data):
     ngtc = data.unpack_int() if fileVersion >= 28 else 0  # number of groups for T-coupling
 
     if fileVersion < 62:
-        # not sure what these two are for.
         data.unpack_int()  # idum
         data.unpack_real()  # rdum
 
     fep_state = data.unpack_int() if fileVersion >= 79 else 0
 
-    # actually, it's lambda, not sure what is it. us lamb because lambda is a
-    # keyword in python
     lamb = data.unpack_real()
     bIr = data.unpack_int()  # has input record or not
     bTop = data.unpack_int()  # has topology or not
@@ -287,7 +205,6 @@ def extract_box_info(data, fver):
 
 
 def do_mtop(data, fver, tpr_resid_from_one=False, precision=4):
-    # mtop: the topology of the whole system
     symtab = do_symtab(data)
     do_symstr(data, symtab)  # system_name
     ff_params = do_ffparams(data, fver)  # params
@@ -324,10 +241,7 @@ def do_mtop(data, fver, tpr_resid_from_one=False, precision=4):
     res_start_ndx = 0
     molnum = 0
     for i in range(mtop.nmolblock):
-        # molb_type is just an index for moltypes/molecule_types
         mb = do_molblock(data)
-        # segment is made to correspond to the molblock as in gromacs, the
-        # naming is kind of arbitrary
         molblock = mtop.moltypes[mb.molb_type].name.decode('utf-8')
         segid = f"seg_{i}_{molblock}"
         chainID = molblock[14:] if molblock[:14] == "Protein_chain_" else molblock
@@ -348,7 +262,6 @@ def do_mtop(data, fver, tpr_resid_from_one=False, precision=4):
                 elements.append(atomkind.element_symbol)
             molnum += 1
 
-            # remap_ method returns [blah, blah, ..] or []
             bonds.extend(mt.remap_bonds(atom_start_ndx))
             angles.extend(mt.remap_angles(atom_start_ndx))
             dihedrals.extend(mt.remap_dihe(atom_start_ndx))
@@ -423,36 +336,14 @@ def do_mtop(data, fver, tpr_resid_from_one=False, precision=4):
         elements = Elements(np.array(elements, dtype=object))
         top.add_TopologyAttr(elements)
 
-    # NOTE: the tpr striding code below serves the
-    # purpose of placing us in a suitable "seek" position
-    # in the binary file such that we are well placed
-    # for reading coords and velocities if they are present
-    # the order of operations is based on an analysis of
-    # the C++ code in do_mtop() function in the GROMACS
-    # source at:
-    # src/gromacs/fileio/tpxio.cpp
-    # TODO: expand tpx version support for striding to
-    # the coordinates
     atnr = ff_params.atnr
     if fver >= 58:
-        # TODO: the following value is important, and not sure
-        # how to access programmatically yet...
-        # from GMX source code:
-        # api/legacy/include/gromacs/topology/topology_enums.h
-        # worst case scenario we hard code it based on
-        # tpx/GMX version?
-        # for details, see gh-4873
         SimulationAtomGroupType_size = 10
         n_atoms = data.unpack_int()
         if fver < 116:
             for i in range(3 * atnr * int(precision / 4)):
                 data.unpack_int()
         if fver < 129:
-            # NOTE: speculative, Tyler did this by
-            # inspecting binary data and relative file offsets
-            # for older tpr files relative to more recent;
-            # the stride skip appears related to `atnr` in GMX source, the
-            # number of non-bonded atom types
             for i in range(atnr + 1):
                 data.unpack_int()
 
@@ -485,15 +376,8 @@ def do_mtop(data, fver, tpr_resid_from_one=False, precision=4):
         if fver > 119:
             im_excl_grp_size = data.unpack_int()
             ndo_int(data, im_excl_grp_size)
-            # TODO: why is this needed?
-            # NOTE: this `mystery_n` value is at least sometimes used
-            # for tpx >= 137, but is often 0 otherwise
             mystery_n = data.unpack_int()
         if fver >= 137:
-            # NOTE: Tyler observed that the first float32
-            # positional coordinate was offset by `mystery_n`
-            # 32-bit units in a sample tpx 137 tpr file
-            # by empirical testing
             for i in range(mystery_n):
                 data.unpack_int()
 
@@ -501,7 +385,6 @@ def do_mtop(data, fver, tpr_resid_from_one=False, precision=4):
 
 
 def do_symstr(data, symtab):
-    # do_symstr: get a string based on index from the symtab
     ndx = data.unpack_int()
     return symtab[ndx]
 
@@ -522,11 +405,8 @@ def do_ffparams(data, fver):
     reppow = data.unpack_double() if fver >= 66 else 12.0
     fudgeQQ = data.unpack_real()
 
-    # mimicing the c code,
-    # remapping the functype due to inconsistency in different versions
     for i in range(len(functype)):
         for k in setting.ftupd:
-            # j[0]: tpx_version, j[1] funtype
             if fver < k[0] and functype[i] >= k[1]:
                 functype[i] += 1
 
@@ -544,7 +424,6 @@ def do_harm(data):
 
 
 def do_iparams(data, functypes, fver):
-    # Not all elif cases in this function has been used and tested
     for k, i in enumerate(functypes):
         if i in [
             setting.F_ANGLES, setting.F_G96ANGLES,
@@ -729,7 +608,6 @@ def do_iparams(data, functypes, fver):
             ndo_real(data, setting.NR_RBDIHS)  # iparams_rbdihs_rbcB
 
         elif i in [setting.F_FOURDIHS]:
-            # Fourier dihedrals
             ndo_real(data, setting.NR_RBDIHS)  # rbdihs.rbcA
             ndo_real(data, setting.NR_RBDIHS)  # rbdihs.rbcB
 
@@ -761,7 +639,6 @@ def do_iparams(data, functypes, fver):
             data.unpack_real()  # vsiten.a
 
         elif i in [setting.F_GB12, setting.F_GB13, setting.F_GB14]:
-            # /* We got rid of some parameters in version 68 */
             if fver < 68:
                 data.unpack_real()  # rdum
                 data.unpack_real()  # rdum
@@ -777,8 +654,6 @@ def do_iparams(data, functypes, fver):
             data.unpack_int()  # cmap.cmapA
             data.unpack_int()  # cmap.cmapB
         elif i in [setting.F_ENNPOT]:
-            # TODO: handle the new neural network potentials
-            # supported from GROMACS 2025.0
             pass
         else:
             raise NotImplementedError(f"unknown functype: {i}")
@@ -788,10 +663,8 @@ def do_iparams(data, functypes, fver):
 def do_moltype(data, symtab, fver):
     molname = do_symstr(data, symtab)
 
-    # key info: about atoms
     atoms_obj = do_atoms(data, symtab, fver)
 
-    #### start: MDAnalysis specific
     atomkinds = []
     for k, a in enumerate(atoms_obj.atoms):
         atomkinds.append(obj.AtomKind(
@@ -804,21 +677,15 @@ def do_moltype(data, symtab, fver):
             a.q,
             a.atomnumber,
         ))
-    #### end: MDAnalysis specific
 
-    # key info: about bonds, angles, dih, improp dih.
     ilists = do_ilists(data, fver)
 
-    #### start: MDAnalysis specific
-    # these may not be available for certain molecules, e.g. tip4p
     bonds, angles, dihs, impr = [], [], [], []
     for ilist in ilists:
         if ilist.nr > 0:
             ik_obj = obj.InteractionKind(*ilist.ik)
             ias = ilist.iatoms
 
-            # the following if..elif..else statement needs to be updated as new
-            # type of interactions become interested
             if ik_obj.name in ['BONDS', 'G96BONDS', 'MORSE', 'CUBICBONDS',
                                'CONNBONDS', 'HARMONIC', 'FENEBONDS',
                                'RESTRAINTPOT', 'CONSTR', 'CONSTRNC',
@@ -834,13 +701,7 @@ def do_moltype(data, symtab, fver):
             elif ik_obj.name in ['IDIHS', 'PIDIHS']:
                 impr += list(ik_obj.process(ias))
             elif ik_obj.name == 'SETTLE':
-                # SETTLE interactions are optimized triangular constraints for
-                # water molecules. They should be counted as a pair of bonds
-                # between the oxygen and the hydrogens. In older versions of
-                # the TPR format only specifies the index of the oxygen and
-                # assumes that the next two atoms are the hydrogens.
                 if len(ias) == 2:
-                    # Old format. Only the first atom is specified.
                     base_atom = ias[1]
                     bonds += [
                         [base_atom, base_atom + 1],
@@ -855,7 +716,6 @@ def do_moltype(data, symtab, fver):
                             [settle[0], settle[2]],
                         ]
             else:
-                # other interaction types are not interested at the moment
                 pass
 
     bonds = bonds if bonds else None
@@ -863,10 +723,7 @@ def do_moltype(data, symtab, fver):
     dihs = dihs if dihs else None
     impr = impr if impr else None
     moltype = obj.MoleculeKind(molname, atomkinds, bonds, angles, dihs, impr)
-    #### end: MDAnalysis specific
 
-    # info in do_block and do_blocka is not interesting, but has to be parsed
-    # here so that all moltypes can be parsed properly
     do_block(data)
     do_blocka(data)
     return moltype
@@ -881,7 +738,6 @@ def do_atoms(data, symtab, fver):
         A = do_atom(data, fver)
         atoms.append(A)
 
-    # do_strstr
     atomnames = [symtab[i] for i in ndo_int(data, nr)]
 
     type = [symtab[i] for i in ndo_int(data, nr)]  # e.g. opls_111
@@ -931,7 +787,6 @@ def do_ilists(data, fver):
             nr.append(0)
             iatoms.append(None)
         else:
-            # do_ilist
             n = data.unpack_int()
             nr.append(n)
             l_ = []
@@ -962,7 +817,6 @@ def do_molblock(data):
 
 def do_block(data):
     block_nr = data.unpack_int()  # for cgs: charge groups
-    # starting or ending atom indices, based on which cgs are grouped
     ndo_int(data, block_nr + 1)
     return do_block
 

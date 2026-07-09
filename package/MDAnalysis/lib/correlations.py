@@ -1,70 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""Correlations utilities --- :mod:`MDAnalysis.lib.correlations`
-=================================================================================
-
-
-:Authors: Paul Smith & Mateusz Bieniek
-:Year: 2020
-:Copyright: Lesser GNU Public License v2.1+
-
-.. versionadded:: 1.0.0
-
-This module is primarily for internal use by other analysis modules. It
-provides functionality for calculating the time autocorrelation function
-of a binary variable (i.e one that is either true or false at each
-frame for a given atom/molecule/set of molecules). This module includes
-functions for calculating both the time continuous autocorrelation and
-the intermittent autocorrelation. The function :func:`autocorrelation`
-calculates the continuous autocorrelation only. The data may be
-pre-processed using the function :func:`intermittency` in order to
-acount for intermittency before passing the results to
-:func:`autocorrelation`.
-
-This module is inspired by seemingly disparate analyses that rely on the same
-underlying calculation, including the survival probability of water around
-proteins :footcite:p:`ArayaSecchi2014`, hydrogen bond lifetimes
-:footcite:p:`Gowers2015,ArayaSecchi2014`, and the rate of cholesterol
-flip-flop in lipid bilayers :footcite:p:`Gu2019`.
-
-.. seeAlso::
-
-    Analysis tools that make use of modules:
-
-        * :class:`MDAnalysis.analysis.waterdynamics.SurvivalProbability`
-            Calculates the continuous or intermittent survival probability
-            of an atom group in a region of interest.
-
-        * :class:`MDAnalysis.analysis.hbonds.hbond_analysis`
-            Calculates the continuous or intermittent hydrogen bond
-            lifetime.
-
-.. rubric:: References
-
-.. footbibliography::
-
-"""
 
 import numpy as np
 from copy import deepcopy
@@ -134,7 +68,6 @@ def autocorrelation(list_of_sets, tau_max, window_step=1):
     .. versionadded:: 0.19.2
     """
 
-    # check types
     if (type(list_of_sets) != list and len(list_of_sets) != 0) or type(
         list_of_sets[0]
     ) != set:
@@ -142,7 +75,6 @@ def autocorrelation(list_of_sets, tau_max, window_step=1):
             "list_of_sets must be a one-dimensional list of sets"
         )  # pragma: no cover
 
-    # Check dimensions of parameters
     if len(list_of_sets) < tau_max:
         raise ValueError(
             "tau_max cannot be greater than the length of list_of_sets"
@@ -151,7 +83,6 @@ def autocorrelation(list_of_sets, tau_max, window_step=1):
     tau_timeseries = list(range(1, tau_max + 1))
     timeseries_data = [[] for _ in range(tau_max)]
 
-    # calculate autocorrelation
     for t in range(0, len(list_of_sets), window_step):
         Nt = len(list_of_sets[t])
 
@@ -162,13 +93,11 @@ def autocorrelation(list_of_sets, tau_max, window_step=1):
             if t + tau >= len(list_of_sets):
                 break
 
-            # continuous: IDs that survive from t to t + tau and at every frame in between
             Ntau = len(set.intersection(*list_of_sets[t : t + tau + 1]))
             timeseries_data[tau - 1].append(Ntau / float(Nt))
 
     timeseries = [np.mean(x) for x in timeseries_data]
 
-    # at time 0 the value has to be one
     tau_timeseries.insert(0, 0)
     timeseries.insert(0, 1)
 
@@ -227,37 +156,23 @@ def correct_intermittency(list_of_sets, intermittency):
 
     list_of_sets = deepcopy(list_of_sets)
 
-    # an element (a superset) takes the form of:
-    # - an atom pair when computing hydrogen bonds lifetime,
-    # - atom ID in the case of water survival probability,
     for i, elements in enumerate(list_of_sets):
-        # initially update each frame as seen 0 ago (now)
         seen_frames_ago = {i: 0 for i in elements}
         for j in range(1, intermittency + 2):
             for element in seen_frames_ago.keys():
-                # no more frames
                 if i + j >= len(list_of_sets):
                     continue
 
-                # if the element is absent now
                 if element not in list_of_sets[i + j]:
-                    # increase its absence counter
                     seen_frames_ago[element] += 1
                     continue
 
-                # the element is present
                 if seen_frames_ago[element] == 0:
-                    # the element was present in the last frame
                     continue
 
-                # element was absent more times than allowed
                 if seen_frames_ago[element] > intermittency:
                     continue
 
-                # The element was absent but returned, i.e.
-                # within <= intermittency_value.
-                # Add it to the frames where it was absent.
-                # Introduce the corrections.
                 for k in range(seen_frames_ago[element], 0, -1):
                     list_of_sets[i + j - k].add(element)
 

@@ -1,43 +1,7 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-# TPR parser and tpr support module
-# Copyright (c) 2011 Zhuyi Xue
-# Released under the  Lesser GNU Public Licence, v2.1+
 
-"""
-TPRParser settings
-==================
 
-Definition of constants.
-
-The currently read file format versions are defined in
-:data:`SUPPORTED_VERSIONS`.
-
-"""
-
-#: Gromacs TPR file format versions that can be read by the TPRParser.
 SUPPORTED_VERSIONS = (
     58,
     73,
@@ -57,7 +21,6 @@ SUPPORTED_VERSIONS = (
     138,
 )
 
-# Some constants
 STRLEN = 4096
 BIG_STRLEN = 1048576
 DIM = 3
@@ -76,8 +39,6 @@ tpxv_VSite1 = 121
 tpxv_RemoveTholeRfac = 127
 
 
-#: Function types from ``<gromacs_dir>/include/types/idef.h``
-# fmt: off
 (
     F_BONDS, F_G96BONDS, F_MORSE, F_CUBICBONDS,
     F_CONNBONDS, F_HARMONIC, F_FENEBONDS, F_TABBONDS,
@@ -102,10 +63,7 @@ tpxv_RemoveTholeRfac = 127
     F_DKDL, F_DVDL_COUL, F_DVDL_VDW, F_DVDL_BONDED,
     F_DVDL_RESTRAINT, F_DVDL_TEMPERATURE, F_NRE
 ) = list(range(96))
-# fmt: on
 
-#: Function types from ``<gromacs_dir>/src/gmxlib/tpxio.c``
-# fmt: off
 ftupd = [
     (20, F_CUBICBONDS), (20, F_CONNBONDS), (20, F_HARMONIC), (34, F_FENEBONDS),
     (43, F_TABBONDS), (43, F_TABBONDSNC), (70, F_RESTRBONDS),
@@ -131,9 +89,7 @@ ftupd = [
     (tpxv_VSite2FD, F_VSITE2FD),
     (137, F_ENNPOT),
 ]
-# fmt: on
 
-#: Interaction types from ``<gromacs_dir>/gmxlib/ifunc.c``
 interaction_types = [
     ("BONDS", "Bond", 2),
     ("G96BONDS", "G96Bond", 2),

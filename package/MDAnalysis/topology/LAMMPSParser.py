@@ -1,86 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-LAMMPSParser
-============
-
-Parses data_ or dump_ files produced by LAMMPS_.
-
-.. note::
-
-    By default, masses will be guessed on Universe creation if they are not
-    read from the input file. This may change in release 3.0.
-    See :ref:`Guessers` for more information.
-
-.. _LAMMPS: https://www.lammps.org/
-.. _data: DATA file format: :https://docs.lammps.org/2001/data_format.html
-.. _dump: https://docs.lammps.org/dump.html
-
-.. versionchanged:: 1.0.0
-   Deprecated :class:`LAMMPSDataConverter` has now been removed.
-
-
-.. _atom_style_kwarg:
-
-Atom styles
------------
-
-By default parsers and readers for Lammps data files expect either an
-*atomic* or *full* `atom_style`_.  This can be customised by passing
-the `atom_style` keyword argument.  This should be a space separated
-string indicating the position of the `id`, `type`, `resid`, `charge`,
-`x`, `y` and `z` fields.  The `resid` and `charge` fields are optional
-and any other specified field will be ignored.
-
-For example to read a file with the following format, where there is no resid::
-
-  Atoms # atomic
-
-  1 1 3.7151744275286681e+01 1.8684434743140471e+01 1.9285127961842125e+01 0 0 0
-
-
-The following code could be used::
-
-  >>> import MDAnalysis as mda
-  >>>
-  >>> u = mda.Universe('myfile.data', atom_style='id type x y z')
-
-
-.. _`atom_style`: https://docs.lammps.org/atom_style.html
-
-Classes
--------
-
-.. autoclass:: DATAParser
-   :members:
-   :inherited-members:
-
-.. autoclass:: LammpsDumpParser
-   :members:
-
-
-"""
 import numpy as np
 import logging
 import string
@@ -111,8 +29,6 @@ from ..guesser.tables import masses as mass_table
 logger = logging.getLogger("MDAnalysis.topology.LAMMPS")
 
 
-# Sections will all start with one of these words
-# and run until the next section title
 SECTIONS = set(
     [
         "Atoms",  # Molecular topology sections
@@ -143,9 +59,6 @@ SECTIONS = set(
         "AngleAngle Coeffs",
     ]
 )
-# We usually check by splitting around whitespace, so check
-# if any SECTION keywords will trip up on this
-# and add them
 for val in list(SECTIONS):
     if len(val.split()) > 1:
         SECTIONS.add(val.split()[0])
@@ -181,24 +94,6 @@ HEADERS = set(
 
 
 class DATAParser(TopologyReaderBase):
-    """Parse a LAMMPS DATA file for topology and coordinates.
-
-    Note that LAMMPS DATA files can be used standalone.
-
-    Both topology and coordinate parsing functionality is kept in this
-    class as the topology and coordinate reader share many common
-    functions
-
-    By default the parser expects either *atomic* or *full* `atom_style`
-    however this can be by passing an `atom_style` keyword argument,
-    see :ref:`atom_style_kwarg`.
-
-    .. versionadded:: 0.9.0
-    .. versionchanged:: 2.8.0
-        Removed mass guessing (attributes guessing takes place now
-        through universe.guess_TopologyAttrs() API).
-
-    """
 
     format = "DATA"
 
@@ -281,7 +176,6 @@ class DATAParser(TopologyReaderBase):
         -------
         MDAnalysis Topology object.
         """
-        # Can pass atom_style to help parsing
         try:
             self.style_dict = self._interpret_atom_style(kwargs["atom_style"])
         except KeyError:
@@ -307,7 +201,6 @@ class DATAParser(TopologyReaderBase):
             )
             raise ValueError(errmsg) from None
 
-        # create mapping of id to index (ie atom id 10 might be the 0th atom)
         mapping = {atom_id: i for i, atom_id in enumerate(top.ids.values)}
 
         for attr, L, nentries in [
@@ -372,9 +265,6 @@ class DATAParser(TopologyReaderBase):
     def _parse_pos(self, datalines):
         """Strip coordinate info into np array"""
         pos = np.zeros((len(datalines), 3), dtype=np.float32)
-        # TODO: could maybe store this from topology parsing?
-        # Or try to reach into Universe?
-        # but ugly because assumes lots of things, and Reader should be standalone
         ids = np.zeros(len(pos), dtype=np.int32)
 
         if self.style_dict is None:
@@ -399,7 +289,6 @@ class DATAParser(TopologyReaderBase):
         order = np.argsort(ids)
         pos = pos[order]
 
-        # return order for velocities
         return pos, order
 
     def _parse_vel(self, datalines, order):
@@ -450,7 +339,6 @@ class DATAParser(TopologyReaderBase):
         type = []
         for line in datalines:
             line = line.split()
-            # map to 0 based int
             section.append(
                 tuple([mapping[int(x)] for x in line[2 : 2 + nentries]])
             )
@@ -490,7 +378,6 @@ class DATAParser(TopologyReaderBase):
 
         if self.style_dict is None:
             sd = {"id": 0, "resid": 1, "type": 2}
-            # Fields per line
             n = len(datalines[0].split())
             if n in (7, 10):
                 sd["charge"] = 3
@@ -500,7 +387,6 @@ class DATAParser(TopologyReaderBase):
         has_charge = "charge" in sd
         has_resid = "resid" in sd
 
-        # atom ids aren't necessarily sequential
         atom_ids = np.zeros(n_atoms, dtype=np.int32)
         types = np.zeros(n_atoms, dtype=object)
         if has_resid:
@@ -513,9 +399,6 @@ class DATAParser(TopologyReaderBase):
         for i, line in enumerate(datalines):
             line = line.split()
 
-            # these numpy array are already typed correctly,
-            # so just pass the raw strings
-            # and let numpy handle the conversion
             atom_ids[i] = line[sd["id"]]
             if has_resid:
                 resids[i] = line[sd["resid"]]
@@ -523,11 +406,6 @@ class DATAParser(TopologyReaderBase):
             if has_charge:
                 charges[i] = line[sd["charge"]]
 
-        # at this point, we've read the atoms section,
-        # but it's still (potentially) unordered
-        # TODO: Maybe we can optimise by checking if we need to sort
-        # ie `if np.any(np.diff(atom_ids) > 1)`  but we want to search
-        # in a generatorish way, np.any() would check everything at once
         order = np.argsort(atom_ids)
         atom_ids = atom_ids[order]
         types = types[order]
@@ -583,7 +461,6 @@ class DATAParser(TopologyReaderBase):
         z = z2 - z1
 
         if "xy xz yz" in header:
-            # Triclinic
             unitcell = np.zeros((3, 3), dtype=np.float32)
 
             xy, xz, yz = np.float32(header["xy xz yz"].split())
@@ -597,7 +474,6 @@ class DATAParser(TopologyReaderBase):
 
             unitcell = triclinic_box(*unitcell)
         else:
-            # Orthogonal
             unitcell = np.zeros(6, dtype=np.float32)
             unitcell[:3] = x, y, z
             unitcell[3:] = 90.0, 90.0, 90.0
@@ -605,8 +481,6 @@ class DATAParser(TopologyReaderBase):
         return unitcell
 
 
-# Define the headers that define topology information from the lammps file
-# Any headers outside of this set will be ignored
 DUMP_HEADERS = {
     "id": {"attr_class": Atomids, "default": None, "dtype": np.int32},
     "mol": {"attr_class": [Resids, Resnums], "default": 1, "dtype": int},
@@ -618,24 +492,6 @@ DUMP_HEADERS = {
 
 
 class LammpsDumpParser(TopologyReaderBase):
-    """Parses Lammps ascii dump files.
-
-    id, mol, type, mass, element and q columns are read
-    and used to set the corresponding topology attributes.
-
-    All other columns are ignored.
-
-    If masses are not provided they will attempt to be guessed
-    from element names. If no element names are provided then all masses
-    will be set to 1.0.
-
-
-    .. versionadded:: 0.19.0
-    .. versionchanged:: 2.0.0
-       Allow for a more flexible column layout
-    .. versionchanged:: 2.10.0
-       Allow reading of mass, charge and element attributes
-    """
 
     format = "LAMMPSDUMP"
 
@@ -652,7 +508,6 @@ class LammpsDumpParser(TopologyReaderBase):
             fin.readline()  # y
             fin.readline()  # z
 
-            # Next line contains the headers for the atom data
             atomline = fin.readline()  # ITEM ATOMS
             attrs = atomline.split()[2:]  # attributes on coordinate line
             col_ids = {
@@ -672,7 +527,6 @@ class LammpsDumpParser(TopologyReaderBase):
                 warnings.warn("Set all atom types to 1")
 
             atom_data = {}
-            # Initialize the atom data arrays
             for header in DUMP_HEADERS:
                 if header in col_ids:
                     atom_data[header] = np.zeros(
@@ -684,13 +538,11 @@ class LammpsDumpParser(TopologyReaderBase):
                         DUMP_HEADERS[header]["default"],
                         dtype=DUMP_HEADERS[header]["dtype"],
                     )
-            # Read the atom data
             for i in range(natoms):
                 fields = fin.readline().split()
                 for header, col_id in col_ids.items():
                     atom_data[header][i] = fields[col_id]
 
-        # Check for valid elements and set masses by element if not given
         if "element" in col_ids:
             validated_elements = []
             for elem in atom_data["element"]:
@@ -713,14 +565,11 @@ class LammpsDumpParser(TopologyReaderBase):
                     except KeyError:
                         atom_data["mass"][i] = 1.0
 
-        # Reorder the atom data by id
         order = np.argsort(atom_data["id"])
 
         attrs = []
         for key, value in atom_data.items():
             if key == "mol":
-                # Get the number of unique residues
-                # and the assignment of each atom to a residue
                 residx, resids = squash_by(value[order])[:2]
                 n_residues = len(resids)
                 for attr_class in DUMP_HEADERS[key]["attr_class"]:

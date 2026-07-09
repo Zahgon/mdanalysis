@@ -1,81 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-Reading trajectories with *chemfiles* --- :mod:`MDAnalysis.coordinates.chemfiles`
-=================================================================================
-
-MDAnalysis interoperates with the `chemfiles`_ library. The *chemfiles* C++ library
-supports an expanding set of file formats, some of which are not natively supported by
-MDAnalysis. Using the *CHEMFILES* reader you can use  `chemfiles`_ for the low-level
-file reading. Check the list of `chemfile-supported file formats`_.
-
-.. _chemfiles: https://chemfiles.org
-.. _chemfile-supported file formats: https://chemfiles.org/chemfiles/latest/formats.html#list-of-supported-formats
-
-Using the CHEMFILES reader
---------------------------
-
-When reading, set the ``format="CHEMFILES"`` keyword argument and I/O is delegated to
-`chemfiles`_. For example::
-
-   >>> import MDAnalysis as mda
-   >>> from MDAnalysis.tests import datafiles as data
-   >>> u = mda.Universe(data.TPR, data.TRR, format="CHEMFILES")
-   >>> print(u.trajectory)
-   <ChemfilesReader ~/anaconda3/envs/mda3/lib/python3.8/site-packages/MDAnalysisTests/data/adk_oplsaa.trr with 10 frames of 47681 atoms>
-
-You can then use the :class:`~MDAnalysis.core.universe.Universe` as usual while chemfiles
-is handling the I/O transparently in the background.
-
-`chemfiles`_ can also *write* a number of formats for which there are no Writers in
-MDAnalysis. For example, to write a mol2 file::
-
-   >>> u = mda.Universe(data.mol2_ligand)
-   >>> with mda.Writer("ligand.mol2", format="CHEMFILES") as W:
-   ...     W.write(u.atoms)
-
-
-
-
-Classes
--------
-
-Classes to read and write files using the `chemfiles`_ library. This library
-provides C++ implementation of multiple formats readers and writers.
-
-.. autoclass:: ChemfilesReader
-
-.. autoclass:: ChemfilesWriter
-
-.. autoclass:: ChemfilesPicklable
-
-Helper functions
-----------------
-
-.. autodata:: MIN_CHEMFILES_VERSION
-.. autodata:: MAX_CHEMFILES_VERSION
-.. autofunction:: check_chemfiles_version
-
-"""
 import numpy as np
 import warnings
 from packaging.version import Version
@@ -88,7 +10,6 @@ try:
 except ImportError:
     HAS_CHEMFILES = False
 
-    # Allow building documentation even if chemfiles is not installed
     import types
 
     class MockTrajectory:
@@ -100,9 +21,7 @@ else:
     HAS_CHEMFILES = True
 
 
-#: Lowest version of chemfiles that is supported by MDAnalysis.
 MIN_CHEMFILES_VERSION = Version("0.10")
-#: Lowest version of chemfiles that is *not supported* by MDAnalysis.
 MAX_CHEMFILES_VERSION = Version("0.11")
 
 
@@ -126,14 +45,6 @@ def check_chemfiles_version():
 
 
 class ChemfilesReader(base.ReaderBase):
-    """Coordinate reader using chemfiles.
-
-    The file format to used is guessed based on the file extension. If no
-    matching format is found, a ``ChemfilesError`` is raised. It is also
-    possible to manually specify the format to use for a given file.
-
-    .. versionadded:: 1.0.0
-    """
 
     format = "chemfiles"
     units = {"time": "fs", "length": "Angstrom"}
@@ -168,10 +79,7 @@ class ChemfilesReader(base.ReaderBase):
 
     @staticmethod
     def _format_hint(thing):
-        """Can this Reader read *thing*"""
-        # nb, filename strings can still get passed through if
-        # format='CHEMFILES' is used
-        return HAS_CHEMFILES and isinstance(thing, chemfiles.Trajectory)
+        pass
 
     def _open(self):
         self._closed = False
@@ -190,15 +98,11 @@ class ChemfilesReader(base.ReaderBase):
 
     @property
     def n_frames(self):
-        """number of frames in trajectory"""
-        return self._file.nsteps
+        pass
 
     @property
     def n_atoms(self):
-        """number of atoms in the first frame of the trajectory"""
-        if self._cached_n_atoms is None:
-            self._cached_n_atoms = len(self._file.read_step(0).atoms)
-        return self._cached_n_atoms
+        pass
 
     def _reopen(self):
         """reopen trajectory"""
@@ -245,28 +149,10 @@ class ChemfilesReader(base.ReaderBase):
 
 
 class ChemfilesWriter(base.WriterBase):
-    """
-    Coordinate writer using chemfiles.
-
-    The file format to used is guessed based on the file extension. If no
-    matching format is found, a ``ChemfilesError`` is raised. It is also
-    possible to manually specify the format to use for a given file.
-
-    Chemfiles support writting to files with varying number of atoms if the
-    underlying format support it. This is the case of most of text-based
-    formats.
-
-    .. versionadded:: 1.0.0
-    """
 
     format = "chemfiles"
     multiframe = True
 
-    # chemfiles mostly[1] uses these units for the in-memory representation,
-    # and convert into the file format units when writing.
-    #
-    # [1] mostly since some format don't have a specified unit
-    # (XYZ for example), so then chemfiles just assume they are in A and fs.
     units = {"time": "fs", "length": "Angstrom"}
 
     def __init__(
@@ -358,15 +244,12 @@ class ChemfilesWriter(base.WriterBase):
             raise TypeError(errmsg) from None
         else:
             if hasattr(obj, "universe"):
-                # For AtomGroup and children (Residue, ResidueGroup, Segment)
                 ts_full = obj.universe.trajectory.ts
                 if ts_full.n_atoms == atoms.n_atoms:
                     ts = ts_full
                 else:
-                    # Only populate a time step with the selected atoms.
                     ts = ts_full.copy_slice(atoms.indices)
             elif hasattr(obj, "trajectory"):
-                # For Universe only --- get everything
                 ts = obj.trajectory.ts
 
         frame = self._timestep_to_chemfiles(ts)
@@ -378,7 +261,6 @@ class ChemfilesWriter(base.WriterBase):
         """
         Convert a Timestep to a chemfiles Frame
         """
-        # TODO: CONVERTERS?
         frame = chemfiles.Frame()
         frame.resize(ts.n_atoms)
         if ts.has_positions:
@@ -387,8 +269,6 @@ class ChemfilesWriter(base.WriterBase):
             frame.add_velocities()
             frame.velocities[:] = ts.velocities[:]
 
-        # if there is no cell information in this universe, still pass a valid
-        # cell to chemfiles
         if ts.dimensions is None:
             lengths, angles = np.zeros(3), np.array([90, 90, 90.0])
         else:
@@ -405,11 +285,9 @@ class ChemfilesWriter(base.WriterBase):
         """
         topology = chemfiles.Topology()
         if not hasattr(obj, "atoms"):
-            # use an empty topology
             topology.resize(n_atoms)
             return topology
 
-        # (1) add all atoms to the topology
         residues = {}
         for atom in obj.atoms:
             name = getattr(atom, "name", "")
@@ -437,7 +315,6 @@ class ChemfilesWriter(base.WriterBase):
                 residue.atoms.append(atom_idx)
 
                 if hasattr(atom, "record_type"):
-                    # set corresponding chemfiles residue property
                     if atom.record_type == "ATOM":
                         residue["is_standard_pdb"] = True
                     else:
@@ -445,11 +322,9 @@ class ChemfilesWriter(base.WriterBase):
 
             topology.atoms.append(chemfiles_atom)
 
-        # (2) add residues to the topology
         for residue in residues.values():
             topology.residues.append(residue)
 
-        # (3) add bonds to the topology
         for bond in getattr(obj, "bonds", []):
             topology.add_bond(bond.atoms[0].ix, bond.atoms[1].ix)
 
@@ -457,58 +332,6 @@ class ChemfilesWriter(base.WriterBase):
 
 
 class ChemfilesPicklable(chemfiles.Trajectory):
-    """Chemfiles file object (read-only) that can be pickled.
-
-    This class provides a file-like object (as returned by
-    :class:`chemfiles.Trajectory`) that,
-    unlike standard Python file objects,
-    can be pickled. Only read mode is supported.
-
-    When the file is pickled, path, mode, and format of the file handle
-    are saved. On unpickling, the file is opened by path with mode,
-    and saved format.
-    This means that for a successful unpickle, the original file still has
-    to be accessible with its filename.
-
-    Note
-    ----
-    Can only be used with reading ('r') mode.
-    Upon pickling, the current frame is reset. `universe.trajectory[i]` has
-    to be used to return to its original frame.
-
-    Parameters
-    ----------
-    filename : str
-        a filename given a text or byte string.
-    mode : 'r' , optional
-        only 'r' can be used for pickling.
-    format : '', optional
-        guessed from the file extension if empty.
-
-    Example
-    -------
-    ::
-
-        f = ChemfilesPicklable(XYZ, 'r', '')
-        print(f.read())
-        f.close()
-
-    can also be used as context manager::
-
-        with ChemfilesPicklable(XYZ) as f:
-            print(f.read())
-
-    See Also
-    ---------
-    :class:`MDAnalysis.lib.picklable_file_io.FileIOPicklable`
-    :class:`MDAnalysis.lib.picklable_file_io.BufferIOPicklable`
-    :class:`MDAnalysis.lib.picklable_file_io.TextIOPicklable`
-    :class:`MDAnalysis.lib.picklable_file_io.GzipPicklable`
-    :class:`MDAnalysis.lib.picklable_file_io.BZ2Picklable`
-
-
-    .. versionadded:: 2.0.0
-    """
 
     def __init__(self, path, mode="r", format=""):
         if mode != "r":

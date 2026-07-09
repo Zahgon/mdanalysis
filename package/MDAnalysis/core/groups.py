@@ -1,95 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4 fileencoding=utf-8
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""\
-==========================================================
-Core objects: Containers --- :mod:`MDAnalysis.core.groups`
-==========================================================
-
-The :class:`~MDAnalysis.core.universe.Universe` instance contains all the
-particles in the system (which MDAnalysis calls :class:`Atom`). Groups of
-:class:`atoms<Atom>` are handled as :class:`AtomGroup` instances. The
-:class:`AtomGroup` is probably the most important object in MDAnalysis because
-virtually everything can be accessed through it. :class:`AtomGroup` instances
-can be easily created (e.g., from an :meth:`AtomGroup.select_atoms` selection or
-simply by slicing).
-
-For convenience, chemically meaningful groups of :class:`Atoms<Atom>` such as a
-:class:`Residue` or a :class:`Segment` (typically a whole molecule or all of the
-solvent) also exist as containers, as well as groups of these units
-(:class:`ResidueGroup`, :class:`SegmentGroup`).
-
-
-Classes
-=======
-
-Collections
------------
-
-.. autoclass:: AtomGroup
-   :members:
-   :inherited-members:
-.. autoclass:: ResidueGroup
-   :members:
-   :inherited-members:
-.. autoclass:: SegmentGroup
-   :members:
-   :inherited-members:
-.. autoclass:: UpdatingAtomGroup
-   :members:
-
-Chemical units
---------------
-
-.. autoclass:: Atom
-   :members:
-   :inherited-members:
-.. autoclass:: Residue
-   :members:
-   :inherited-members:
-.. autoclass:: Segment
-   :members:
-   :inherited-members:
-
-Levels
-------
-
-Each of the above classes has a *level* attribute.  This can be used to verify
-that two objects are of the same level, or to access a particular class
-
-.. code-block:: python
-
-    u = mda.Universe()
-
-    ag = u.atoms[:10]
-    at = u.atoms[11]
-
-    ag.level == at.level  # Returns True
-
-    ag.level.singular  # Returns Atom class
-    at.level.plural  # Returns AtomGroup class
-
-"""
 from collections import namedtuple
 import numpy as np
 import functools
@@ -125,19 +34,10 @@ from ._get_readers import get_writer_for, get_converter_for
 from ..lib._cutil import inverse_int_index
 
 
-def _unpickle(u, ix):
-    return u.atoms[ix]
 
 
-# TODO 3.0: deprecate _unpickle in favor of _unpickle2.
-def _unpickle2(u, ix, cls):
-    return cls(ix, u)
 
 
-def _unpickle_uag(basepickle, selections, selstrs):
-    bfunc, bargs = basepickle[0], basepickle[1:][0]
-    basegroup = bfunc(*bargs)
-    return UpdatingAtomGroup(basegroup, selections, selstrs)
 
 
 def make_classes():
@@ -155,19 +55,15 @@ def make_classes():
     groups = (AtomGroup, ResidueGroup, SegmentGroup)
     components = (Atom, Residue, Segment)
 
-    # The 'GBase' middle man is needed so that a single topologyattr
-    #  patching applies automatically to all groups.
     GBase = bases[GroupBase] = _TopologyAttrContainer._subclass(is_group=True)
     for cls in groups:
         bases[cls] = GBase._subclass(is_group=True)
-    # CBase for patching all components
     CBase = bases[ComponentBase] = _TopologyAttrContainer._subclass(
         is_group=False
     )
     for cls in components:
         bases[cls] = CBase._subclass(is_group=False)
 
-    # Initializes the class cache.
     for cls in groups + components:
         classes[cls] = bases[cls]._mix(cls)
 
@@ -175,20 +71,6 @@ def make_classes():
 
 
 class _TopologyAttrContainer(object):
-    """Class factory for receiving sets of :class:`TopologyAttr` objects.
-
-    :class:`_TopologyAttrContainer` is a convenience class to encapsulate the
-    functions that deal with:
-    * the import and namespace transplant of
-      :class:`~MDAnalysis.core.topologyattrs.TopologyAttr` objects;
-    * the copying (subclassing) of itself to create distinct bases for the
-      different container classes (:class:`AtomGroup`, :class:`ResidueGroup`,
-      :class:`SegmentGroup`, :class:`Atom`, :class:`Residue`, :class:`Segment`,
-      and subclasses thereof);
-    * the mixing (subclassing and co-inheritance) with the container classes.
-      The mixed subclasses become the final container classes specific to each
-      :class:`~MDAnalysis.core.universe.Universe`.
-    """
 
     @classmethod
     def _subclass(cls, is_group):
@@ -275,11 +157,7 @@ class _TopologyAttrContainer(object):
         attr : A :class:`TopologyAttr` object
         """
 
-        def getter(self):
-            return attr.__getitem__(self)
 
-        def setter(self, values):
-            return attr.__setitem__(self, values)
 
         if cls._is_group:
             setattr(
@@ -298,22 +176,9 @@ class _TopologyAttrContainer(object):
 
     @classmethod
     def _del_prop(cls, attr):
-        """Remove `attr` from the namespace for this class.
-
-        Parameters
-        ----------
-        attr : A :class:`TopologyAttr` object
-        """
-        with contextlib.suppress(AttributeError):
-            delattr(cls, attr.attrname)
-        with contextlib.suppress(AttributeError):
-            delattr(cls, attr.singular)
-
-        cls._SETATTR_WHITELIST.discard(attr.attrname)
-        cls._SETATTR_WHITELIST.discard(attr.singular)
+        pass
 
     def __setattr__(self, attr, value):
-        # `ag.this = 42` calls setattr(ag, 'this', 42)
         if not (
             attr.startswith("_")  # 'private' allowed
             or attr in self._SETATTR_WHITELIST  # known attributes allowed
@@ -324,43 +189,20 @@ class _TopologyAttrContainer(object):
                     "Group" if self._is_group else "Component"
                 )
             )
-        # if it is, we allow the setattr to proceed by deferring to the super
-        # behaviour (ie do it)
         super(_TopologyAttrContainer, self).__setattr__(attr, value)
 
 
 class _MutableBase(object):
-    """
-    Base class that merges appropriate :class:`_TopologyAttrContainer` classes.
-
-    Implements :meth:`__new__`. In it the instantiating class is fetched from
-    :attr:`~MDAnalysis.core.universe.Universe._classes`. If there is a cache
-    miss, a merged class is made
-    with a base from :attr:`~MDAnalysis.core.universe.Universe._class_bases`
-    and cached.
-
-    The classes themselves are used as the cache dictionary keys for simplcity
-    in cache retrieval.
-
-    """
 
     def __new__(cls, *args, **kwargs):
-        # This pre-initialization wrapper must be pretty generic to
-        # allow for different initialization schemes of the possible classes.
-        # All we really need here is to fish a universe out of the arg list.
-        # The AtomGroup cases get priority and are fished out first.
         try:
             u = args[-1].universe
         except (IndexError, AttributeError):
             try:
-                # older AtomGroup init method..
                 u = args[0][0].universe
             except (TypeError, IndexError, AttributeError):
                 from .universe import Universe
 
-                # Let's be generic and get the first argument that's either a
-                # Universe, a Group, or a Component, and go from there.
-                # This is where the UpdatingAtomGroup args get matched.
                 for arg in args + tuple(kwargs.values()):
                     if isinstance(arg, (Universe, GroupBase, ComponentBase)):
                         u = arg.universe
@@ -374,7 +216,6 @@ class _MutableBase(object):
         try:
             return object.__new__(u._classes[cls])
         except KeyError:
-            # Cache miss. Let's find which kind of class this is and merge.
             try:
                 parent_cls = next(
                     u._class_bases[parent]
@@ -404,7 +245,6 @@ class _MutableBase(object):
                 attrname = attr + "()"
                 attrtype = "method"
 
-            # property of wrong group/component
             if not isinstance(self, clstype):
                 mname = "property" if isinstance(meth, property) else "method"
                 err = "{attr} is a {method} of {clstype}, not {selfcls}"
@@ -419,7 +259,6 @@ class _MutableBase(object):
                         selfcls=selfcls,
                     )
                 )
-            # missing required topologyattr
             else:
                 err = (
                     "{selfcls}.{attrname} not available; "
@@ -463,7 +302,6 @@ class _MutableBase(object):
 
         .. versionadded:: 1.1.0
         """
-        # AtomGroup has handy error messages for missing attributes
         ugroup = getattr(self.universe.atoms, typename)
         if not ugroup:
             return ugroup
@@ -478,29 +316,13 @@ class _MutableBase(object):
 
 
 class _ImmutableBase(object):
-    """Class used to shortcut :meth:`__new__` to :meth:`object.__new__`."""
 
-    # When mixed via _TopologyAttrContainer._mix this class has MRO priority.
-    #  Setting __new__ like this will avoid having to go through the
-    #  cache lookup if the class is reused (as in ag._derived_class(...)).
     __new__ = object.__new__
 
 
 def _pbc_to_wrap(function):
     """Raises deprecation warning if 'pbc' is set and assigns value to 'wrap'"""
 
-    @functools.wraps(function)
-    def wrapped(group, *args, **kwargs):
-        if kwargs.get("pbc", None) is not None:
-            warnings.warn(
-                "The 'pbc' kwarg has been deprecated and will be "
-                "removed in version 3.0., "
-                "please use 'wrap' instead",
-                DeprecationWarning,
-            )
-            kwargs["wrap"] = kwargs.pop("pbc")
-
-        return function(group, *args, **kwargs)
 
     return wrapped
 
@@ -508,117 +330,20 @@ def _pbc_to_wrap(function):
 def check_wrap_and_unwrap(function):
     """Raises ValueError when both 'wrap' and 'unwrap' are set to True"""
 
-    @functools.wraps(function)
-    def wrapped(group, *args, **kwargs):
-        if kwargs.get("wrap") and kwargs.get("unwrap"):
-            raise ValueError("both 'wrap' and 'unwrap' can not be set to true")
-        return function(group, *args, **kwargs)
 
     return wrapped
 
 
-def _only_same_level(function):
-    @functools.wraps(function)
-    def wrapped(self, other):
-        if not isinstance(other, (ComponentBase, GroupBase)):  # sanity check
-            raise TypeError(
-                "Can't perform '{}' between objects:"
-                " '{}' and '{}'".format(
-                    function.__name__,
-                    type(self).__name__,
-                    type(other).__name__,
-                )
-            )
-        if self.level != other.level:
-            raise TypeError(
-                "Can't perform '{}' on different level objects"
-                "".format(function.__name__)
-            )
-        if self.universe is not other.universe:
-            raise ValueError(
-                "Can't operate on objects from different Universes"
-            )
-        return function(self, other)
-
-    return wrapped
 
 
 class GroupBase(_MutableBase):
-    r"""Base class from which a :class:`<~MDAnalysis.core.universe.Universe`\ 's
-    Group class is built.
-
-    Instances of :class:`GroupBase` provide the following operations that
-    conserve element repetitions and order:
-
-    +-------------------------------+------------+----------------------------+
-    | Operation                     | Equivalent | Result                     |
-    +===============================+============+============================+
-    | ``len(s)``                    |            | number of elements (atoms, |
-    |                               |            | residues or segment) in    |
-    |                               |            | the group                  |
-    +-------------------------------+------------+----------------------------+
-    | ``s == t``                    |            | test if ``s`` and ``t``    |
-    |                               |            | contain the same elements  |
-    |                               |            | in the same order          |
-    +-------------------------------+------------+----------------------------+
-    | ``x in s``                    |            | test if component ``x`` is |
-    |                               |            | part of group ``s``        |
-    +-------------------------------+------------+----------------------------+
-    | ``s.concatenate(t)``          | ``s + t``  | new Group with elements    |
-    |                               |            | from ``s`` and from ``t``  |
-    +-------------------------------+------------+----------------------------+
-    | ``s.subtract(t)``             |            | new Group with elements    |
-    |                               |            | from ``s`` that are not    |
-    |                               |            | in ``t``                   |
-    +-------------------------------+------------+----------------------------+
-
-    The following operations treat the Group as set. Any result will have any
-    duplicate entries removed and the Group will be sorted.
-
-    +-------------------------------+------------+----------------------------+
-    | Operation                     | Equivalent | Result                     |
-    +===============================+============+============================+
-    | ``s.isdisjoint(t)``           |            | ``True`` if ``s`` and      |
-    |                               |            | ``t`` do not share         |
-    |                               |            | elements                   |
-    +-------------------------------+------------+----------------------------+
-    | ``s.issubset(t)``             |            | test if all elements of    |
-    |                               |            | ``s`` are part of ``t``    |
-    +-------------------------------+------------+----------------------------+
-    | ``s.is_strict_subset(t)``     |            | test if all elements of    |
-    |                               |            | ``s`` are part of ``t``,   |
-    |                               |            | and ``s != t``             |
-    +-------------------------------+------------+----------------------------+
-    | ``s.issuperset(t)``           |            | test if all elements of    |
-    |                               |            | ``t`` are part of ``s``    |
-    +-------------------------------+------------+----------------------------+
-    | ``s.is_strict_superset(t)``   |            | test if all elements of    |
-    |                               |            | ``t`` are part of ``s``,   |
-    |                               |            | and ``s != t``             |
-    +-------------------------------+------------+----------------------------+
-    | ``s.union(t)``                | ``s | t``  | new Group with elements    |
-    |                               |            | from both ``s`` and ``t``  |
-    +-------------------------------+------------+----------------------------+
-    | ``s.intersection(t)``         | ``s & t``  | new Group with elements    |
-    |                               |            | common to ``s`` and ``t``  |
-    +-------------------------------+------------+----------------------------+
-    | ``s.difference(t)``           | ``s - t``  | new Group with elements of |
-    |                               |            | ``s`` that are not in ``t``|
-    +-------------------------------+------------+----------------------------+
-    | ``s.symmetric_difference(t)`` | ``s ^ t``  | new Group with elements    |
-    |                               |            | that are part of ``s`` or  |
-    |                               |            | ``t`` but not both         |
-    +-------------------------------+------------+----------------------------+
-    """
 
     def __init__(self, *args):
         try:
             if len(args) == 1:
-                # list of atoms/res/segs, old init method
                 ix = [at.ix for at in args[0]]
                 u = args[0][0].universe
             else:
-                # current/new init method
                 ix, u = args
         except (
             AttributeError,  # couldn't find ix/universe
@@ -632,7 +357,6 @@ class GroupBase(_MutableBase):
             )
             raise TypeError(errmsg) from None
 
-        # indices for the objects I hold
         ix = np.asarray(ix, dtype=np.intp)
         if ix.ndim > 1:
             raise IndexError("Group index must be 1d")
@@ -647,26 +371,14 @@ class GroupBase(_MutableBase):
         return len(self.ix)
 
     def __getitem__(self, item):
-        # supports
-        # - integer access
-        # - boolean slicing
-        # - fancy indexing
-        # because our _ix attribute is a numpy array
-        # it can be sliced by all of these already,
-        # so just return ourselves sliced by the item
         if item is None:
             raise TypeError("None cannot be used to index a group.")
         elif isinstance(item, numbers.Integral):
             return self.level.singular(self.ix[item], self.universe)
         else:
             if isinstance(item, list) and item:  # check for empty list
-                # hack to make lists into numpy arrays
-                # important for boolean slicing
                 item = np.array(item)
 
-            # We specify _derived_class instead of self.__class__ to allow
-            # subclasses, such as UpdatingAtomGroup, to control the class
-            # resulting from slicing.
             return self._derived_class(self.ix[item], self.universe)
 
     def __getattr__(self, attr):
@@ -763,8 +475,6 @@ class GroupBase(_MutableBase):
 
     def __contains__(self, other):
         if not other.level == self.level:
-            # maybe raise TypeError instead?
-            # eq method raises Error for wrong comparisons
             return False
         return other.ix in self.ix
 
@@ -779,104 +489,28 @@ class GroupBase(_MutableBase):
 
     @property
     def universe(self):
-        """The underlying :class:`~MDAnalysis.core.universe.Universe` the group
-        belongs to.
-        """
-        return self._u
+        pass
 
     @property
     def ix(self):
-        """Unique indices of the components in the Group.
-
-        - If this Group is an :class:`AtomGroup`, these are the
-          indices of the :class:`Atom` instances.
-        - If it is a :class:`ResidueGroup`, these are the indices of
-          the :class:`Residue` instances.
-        - If it is a :class:`SegmentGroup`, these are the indices of
-          the :class:`Segment` instances.
-
-        """
-        return self._ix
+        pass
 
     @property
     def ix_array(self):
-        """Unique indices of the components in the Group.
-
-        For a Group, :attr:`ix_array` is the same as :attr:`ix`. This method
-        gives a consistent API between components and groups.
-
-        See Also
-        --------
-        :attr:`ix`
-        """
-        return self._ix
+        pass
 
     @property
     def dimensions(self):
-        """Obtain a copy of the dimensions of the currently loaded Timestep"""
-        dims = self.universe.trajectory.ts.dimensions
-        if dims is None:
-            return dims
-        else:
-            return dims.copy()
+        pass
 
-    @dimensions.setter
-    def dimensions(self, dimensions):
-        self.universe.trajectory.ts.dimensions = dimensions
 
-    @property
-    @cached("sorted_unique")
-    def sorted_unique(self):
-        return self.asunique(sorted=True)
 
-    @property
-    @cached("unsorted_unique")
-    def unsorted_unique(self):
-        return self.asunique(sorted=False)
 
-    @property
-    @cached("issorted")
-    def issorted(self):
-        return int_array_is_sorted(self.ix)
 
     @property
     @cached("isunique")
     def isunique(self):
-        """Boolean indicating whether all components of the group are unique,
-        i.e., the group contains no duplicates.
-
-        Examples
-        --------
-
-        .. testsetup:: GroupBase.isunique
-
-            from MDAnalysis.tests.datafiles import PDB, XTC
-            import MDAnalysis as mda
-            u = mda.Universe(PDB, XTC)
-
-        .. doctest:: GroupBase.isunique
-
-            >>> ag = u.atoms[[2, 1, 2, 2, 1, 0]]
-            >>> ag
-            <AtomGroup with 6 atoms>
-            >>> ag.isunique
-            False
-            >>> ag2 = ag.unique
-            >>> ag2
-            <AtomGroup with 3 atoms>
-            >>> ag2.isunique
-            True
-
-        See Also
-        --------
-        asunique
-
-
-        .. versionadded:: 0.19.0
-        """
-        if len(self) <= 1:
-            return True
-        return unique_int_1d(self.ix).shape[0] == self.ix.shape[0]
+        pass
 
     def _asunique(self, group, sorted=False, set_mask=False):
         try:
@@ -1015,12 +649,6 @@ class GroupBase(_MutableBase):
         n_compounds : int
             The number of individual compounds.
         """
-        # Caching would help here, especially when repeating the operation
-        # over different frames, since these masks are coordinate-independent.
-        # However, cache must be invalidated whenever new compound indices are
-        # modified, which is not yet implemented.
-        # Also, should we include here the grouping for 'group', which is
-        # essentially a non-split?
 
         compound_indices = self._get_compound_indices(compound)
         compound_sizes = np.bincount(compound_indices)
@@ -1028,18 +656,12 @@ class GroupBase(_MutableBase):
         compound_sizes = compound_sizes[compound_sizes != 0]
         unique_compound_sizes = unique_int_1d(compound_sizes)
 
-        # Are we already sorted? argsorting and fancy-indexing can be expensive
-        # so we do a quick pre-check.
         needs_sorting = np.any(np.diff(compound_indices) < 0)
         if needs_sorting:
-            # stable sort ensures reproducibility, especially concerning who
-            # gets to be a compound's atom[0] and be a reference for unwrap.
             if stable_sort:
                 sort_indices = np.argsort(compound_indices, kind="stable")
             else:
-                # Quicksort
                 sort_indices = np.argsort(compound_indices)
-            # We must sort size_per_atom accordingly (Issue #3352).
             size_per_atom = size_per_atom[sort_indices]
 
         compound_masks = []
@@ -1163,7 +785,6 @@ class GroupBase(_MutableBase):
         """
         atoms = self.atoms
 
-        # enforce calculations in double precision:
         dtype = np.float64
 
         comp = compound.lower()
@@ -1176,28 +797,20 @@ class GroupBase(_MutableBase):
                 )
             else:
                 coords = atoms.positions
-            # If there's no atom, return its (empty) coordinates unchanged.
             if len(atoms) == 0:
                 return coords
             if weights is None:
-                # promote coords to dtype if required:
                 coords = coords.astype(dtype, copy=False)
                 return coords.mean(axis=0)
-            # promote weights to dtype if required:
             weights = weights.astype(dtype, copy=False)
             return (
                 np.einsum("ij,ij->j", coords, weights[:, None]) / weights.sum()
             )
 
-        # When compound split caching gets implemented it will be clever to
-        # preempt at this point whether or not stable sorting will be needed
-        # later for unwrap (so that we don't split now with non-stable sort,
-        # only to have to re-split with stable sort if unwrap is requested).
         (atom_masks, compound_masks, n_compounds) = (
             self._split_by_compound_indices(comp)
         )
 
-        # Unwrap Atoms
         if unwrap:
             coords = atoms.unwrap(compound=comp, reference=None, inplace=False)
         else:
@@ -1207,9 +820,7 @@ class GroupBase(_MutableBase):
         else:
             weights = weights.astype(dtype, copy=False)
 
-        # Allocate output array:
         centers = np.empty((n_compounds, 3), dtype=dtype)
-        # Compute centers per compound for each compound size:
         for compound_mask, atom_mask in zip(compound_masks, atom_masks):
             _coords = coords[atom_mask]
             if weights is None:
@@ -1410,10 +1021,7 @@ class GroupBase(_MutableBase):
 
         higher_dims = list(attribute_values.shape[1:])
 
-        # Allocate output array:
-        # (what dtype should this be?)
         accumulation = np.empty([n_compounds] + higher_dims)
-        # Apply the accumulation function per compound for each compound size:
         for compound_mask, atom_mask in zip(compound_masks, atom_masks):
             _elements = attribute_values[atom_mask]
             _accumulation = function(_elements, axis=1)
@@ -1422,82 +1030,11 @@ class GroupBase(_MutableBase):
 
     @_pbc_to_wrap
     def bbox(self, wrap=False):
-        """Return the bounding box of the selection.
-
-        The lengths A,B,C of the orthorhombic enclosing box are ::
-
-          L = AtomGroup.bbox()
-          A,B,C = L[1] - L[0]
-
-        Parameters
-        ----------
-        wrap : bool, optional
-            If ``True``, move all :class:`Atoms<Atom>` to the primary unit cell
-            before calculation. [``False``]
-
-        Returns
-        -------
-         corners : numpy.ndarray
-            2x3 array giving corners of bounding box as
-            ``[[xmin, ymin, zmin], [xmax, ymax, zmax]]``.
-
-
-        .. versionadded:: 0.7.2
-        .. versionchanged:: 0.8 Added *pbc* keyword
-        .. versionchanged:: 1.0.0 Removed flags affecting default behaviour
-        .. versionchanged::
-           2.1.0 Renamed `pbc` kwarg to `wrap`. `pbc` is still accepted but
-           is deprecated and will be removed in version 3.0.
-        """
-        # TODO: Add unwrap/compounds treatment
-        atomgroup = self.atoms
-
-        if wrap:
-            x = atomgroup.pack_into_box(inplace=False)
-        else:
-            x = atomgroup.positions
-
-        return np.array([x.min(axis=0), x.max(axis=0)])
+        pass
 
     @_pbc_to_wrap
     def bsphere(self, wrap=False):
-        """Return the bounding sphere of the selection.
-
-        The sphere is calculated relative to the
-        :meth:`center of geometry<center_of_geometry>`.
-
-        Parameters
-        ----------
-        wrap : bool, optional
-            If ``True``, move all atoms to the primary unit cell before
-            calculation. [``False``]
-
-        Returns
-        -------
-        R : float
-            Radius of the bounding sphere.
-        center : numpy.ndarray
-            Coordinates of the sphere center as ``[xcen, ycen, zcen]``.
-
-
-        .. versionadded:: 0.7.3
-        .. versionchanged:: 0.8 Added *pbc* keyword
-        .. versionchanged::
-           2.1.0 Renamed `pbc` kwarg to `wrap`. `pbc` is still accepted but
-           is deprecated and will be removed in version 3.0.
-        """
-        atomgroup = self.atoms.unsorted_unique
-
-        if wrap:
-            x = atomgroup.pack_into_box(inplace=False)
-            centroid = atomgroup.center_of_geometry(wrap=True)
-        else:
-            x = atomgroup.positions
-            centroid = atomgroup.center_of_geometry(wrap=False)
-
-        R = np.sqrt(np.max(np.sum(np.square(x - centroid), axis=1)))
-
-        return R, centroid
+        pass
 
     def transform(self, M):
         r"""Apply homogenous transformation matrix `M` to the coordinates.
@@ -1564,7 +1101,6 @@ class GroupBase(_MutableBase):
         """
         atomgroup = self.atoms.unsorted_unique
         vector = np.asarray(t)
-        # changes the coordinates in place
         atomgroup.universe.trajectory.ts.positions[atomgroup.indices] += vector
         return self
 
@@ -1605,7 +1141,6 @@ class GroupBase(_MutableBase):
         R = np.asarray(R)
         point = np.asarray(point)
 
-        # changes the coordinates (in place)
         atomgroup = self.atoms.unsorted_unique
         require_translation = bool(np.count_nonzero(point))
         if require_translation:
@@ -1811,7 +1346,6 @@ class GroupBase(_MutableBase):
            the wrapped positions as a :class:`numpy.ndarray`.
            Added optional argument `inplace`.
         """
-        # Try and auto detect box dimensions:
         if box is None:
             box = self.dimensions
             if box is None:
@@ -1829,8 +1363,6 @@ class GroupBase(_MutableBase):
                     "valid box using the 'box' argument."
                 )
 
-        # no matter what kind of group we have, we need to work on its (unique)
-        # atoms:
         atoms = self.atoms
         if not self.isunique:
             _atoms = atoms.unsorted_unique
@@ -1861,8 +1393,6 @@ class GroupBase(_MutableBase):
         else:
             ctr = center.lower()
             if ctr == "com":
-                # Don't use hasattr(self, 'masses') because that's incredibly
-                # slow for ResidueGroups or SegmentGroups
                 if not hasattr(self._u._topology, "masses"):
                     raise NoDataError(
                         "Cannot perform wrap with center='com', "
@@ -1875,7 +1405,6 @@ class GroupBase(_MutableBase):
                 )
             positions = atoms.positions
 
-            # compute and apply required shift:
             if ctr == "com":
                 ctrpos = atoms.center_of_mass(wrap=False, compound=comp)
                 if np.any(np.isnan(ctrpos)):
@@ -1897,7 +1426,6 @@ class GroupBase(_MutableBase):
             else:
                 compound_indices = atoms._get_compound_indices(comp)
 
-                # Build mapping from compound index to shift index
                 unique_compound_indices = unique_int_1d(compound_indices)
                 index_to_shift = np.empty(
                     compound_indices.max() + 1, dtype=int
@@ -1906,7 +1434,6 @@ class GroupBase(_MutableBase):
                     len(unique_compound_indices)
                 )
 
-                # Apply shifts
                 positions += shifts[index_to_shift[compound_indices]]
 
         if inplace:
@@ -1987,7 +1514,6 @@ class GroupBase(_MutableBase):
         .. versionadded:: 0.20.0
         """
         atoms = self.atoms
-        # bail out early if no bonds in topology:
         if not hasattr(atoms, "bonds"):
             raise NoDataError(
                 f"{self.__class__.__name__}.unwrap() not available; this AtomGroup lacks defined bonds. "
@@ -1997,7 +1523,6 @@ class GroupBase(_MutableBase):
             )
         unique_atoms = atoms.unsorted_unique
 
-        # Parameter sanity checking
         if reference is not None:
             try:
                 reference = reference.lower()
@@ -2008,26 +1533,16 @@ class GroupBase(_MutableBase):
                     "Unrecognized reference '{}'. Please use one "
                     "of 'com', 'cog', or None.".format(reference)
                 )
-        # Don't use hasattr(self, 'masses') because that's incredibly slow for
-        # ResidueGroups or SegmentGroups
         if reference == "com" and not hasattr(unique_atoms, "masses"):
             raise NoDataError(
                 "Cannot perform unwrap with reference='com', "
                 "this requires masses."
             )
 
-        # Sanity checking of the compound parameter is done downstream in
-        # _split_by_compound_indices
         comp = compound.lower()
 
-        # The 'group' needs no splitting:
-        #  There is a lot of code duplication with the multi-compound split
-        #  case below. Both code paths could be merged, but 'group' can be done
-        #  unidimensionally whereas the general multi-compound case involves
-        #  more indexing and is therefore slower. Leaving separate for now.
         if comp == "group":
             positions = mdamath.make_whole(unique_atoms, inplace=False)
-            # Apply reference shift if required:
             if reference is not None and len(positions) > 0:
                 if reference == "com":
                     masses = unique_atoms.masses
@@ -2047,9 +1562,6 @@ class GroupBase(_MutableBase):
                 positions += target - refpos
 
         else:  # We need to split the group into compounds
-            # When unwrapping and not shifting with a cog/com reference we
-            # need to make sure that the first atom of each compound is stable
-            # regarding sorting.
             atom_masks = unique_atoms._split_by_compound_indices(
                 comp, stable_sort=reference is None
             )[0]
@@ -2059,7 +1571,6 @@ class GroupBase(_MutableBase):
                     positions[mask] = mdamath.make_whole(
                         unique_atoms[mask], inplace=False
                     )
-                # Apply reference shift if required:
                 if reference is not None:
                     if reference == "com":
                         masses = unique_atoms.masses[atom_mask]
@@ -2101,7 +1612,6 @@ class GroupBase(_MutableBase):
         return group
 
     def _set_unique_caches_from(self, other):
-        # Try to fill the copied group's uniqueness caches:
         try:
             self._cache["isunique"] = other._cache["isunique"]
         except KeyError:
@@ -2120,86 +1630,7 @@ class GroupBase(_MutableBase):
                     self._cache["sorted_unique"] = self
 
     def groupby(self, topattrs):
-        """Group together items in this group according to values of *topattr*
-
-        Parameters
-        ----------
-        topattrs: str or list
-           One or more topology attributes to group components by.
-           Single arguments are passed as a string. Multiple arguments
-           are passed as a list.
-
-        Returns
-        -------
-        dict
-            Unique values of the multiple combinations of topology attributes
-            as keys, Groups as values.
-
-        Example
-        -------
-        To group atoms with the same mass together:
-
-        .. testsetup:: GroupBase.groupby
-
-            from MDAnalysis.tests.datafiles import PSF, DCD
-            import MDAnalysis as mda
-            u = mda.Universe(PSF, DCD)
-            ag = u.atoms
-
-        .. doctest:: GroupBase.groupby
-           :options: +NORMALIZE_WHITESPACE
-
-            >>> ag.groupby('masses')
-            {32.06: <AtomGroup with 7 atoms>,
-             1.008: <AtomGroup with 1685 atoms>,
-             12.011: <AtomGroup with 1040 atoms>,
-             14.007: <AtomGroup with 289 atoms>,
-             15.999: <AtomGroup with 320 atoms>}
-
-        To group atoms with the same residue name and mass together:
-
-        .. doctest:: GroupBase.groupby
-           :options: +NORMALIZE_WHITESPACE
-
-            >>> group_dict = ag.groupby(['resnames', 'masses'])
-            >>> dict(sorted(group_dict.items()))
-            {('ALA', 1.008): <AtomGroup with 95 atoms>,
-             ('ALA', 12.011): <AtomGroup with 57 atoms>,
-             ('ALA', 14.007): <AtomGroup with 19 atoms>,
-             ('ALA', 15.999): <AtomGroup with 19 atoms>,
-             ('ARG', 1.008): <AtomGroup with 169 atoms>,
-             ...
-
-        .. doctest:: GroupBase.groupby
-
-            >>> ag.groupby(['resnames', 'masses'])['ALA', 15.999]
-            <AtomGroup with 19 atoms>
-
-
-        .. versionadded:: 0.16.0
-        .. versionchanged:: 0.18.0 The function accepts multiple attributes
-        """
-
-        res = dict()
-
-        if isinstance(topattrs, (str, bytes)):
-            attr = topattrs
-            if isinstance(topattrs, bytes):
-                attr = topattrs.decode("utf-8")
-            ta = getattr(self, attr)
-
-            return {i: self[ta == i] for i in set(ta)}
-
-        else:
-            attr = topattrs[0]
-            ta = getattr(self, attr)
-            for i in set(ta):
-                if len(topattrs) == 1:
-                    res[i] = self[ta == i]
-                else:
-                    res[i] = self[ta == i].groupby(topattrs[1:])
-
-            return util.flatten_dict(res)
+        pass
 
     @_only_same_level
     def concatenate(self, other):
@@ -2338,53 +1769,7 @@ class GroupBase(_MutableBase):
 
     @_only_same_level
     def subtract(self, other):
-        """Group with elements from this Group that don't appear in other
-
-        The original order of this group is kept, as well as any duplicate
-        elements. If an element of this Group is duplicated and appears in
-        the other Group or Component, then all the occurences of that element
-        are removed from the returned Group.
-
-        Parameters
-        ----------
-        other : Group or Component
-            Group or Component with `other.level` same as `self.level`
-
-        Returns
-        -------
-        Group
-            Group with the elements of `self` that are not in  `other`,
-            conserves order and duplicates.
-
-        Example
-        -------
-        Unlike :meth:`difference` this method will not sort or remove
-        duplicates.
-
-        .. testsetup:: GroupBase.subtract
-
-            import MDAnalysis as mda
-            from MDAnalysis.tests.datafiles import PSF, DCD
-            u = mda.Universe(PSF,DCD)
-
-        .. doctest:: GroupBase.subtract
-
-            >>> ag1 = u.atoms[[3, 3, 2, 2, 1, 1]]
-            >>> ag2 = u.atoms[2]
-            >>> ag3 = ag1.subtract(ag2)
-            >>> ag3.indices
-            array([3, 3, 1, 1])
-
-        See Also
-        --------
-        concatenate, difference
-
-
-        .. versionadded:: 0.16
-        """
-        o_ix = other.ix_array
-        in_other = np.isin(self.ix, o_ix)  # mask of in self.ix AND other
-        return self[~in_other]  # ie inverse of previous mask
+        pass
 
     @_only_same_level
     def difference(self, other):
@@ -2417,48 +1802,7 @@ class GroupBase(_MutableBase):
 
     @_only_same_level
     def symmetric_difference(self, other):
-        """Group of elements which are only in one of this Group or another
-
-        This method removes duplicate elements and the result is sorted. It is
-        synomym to the `^` operator.
-
-        Parameters
-        ----------
-        other : Group or Component
-            Group or Component with `other.level` same as `self.level`
-
-        Returns
-        -------
-        Group
-            Group with the elements that are in `self` or in `other` but not in
-            both, without duplicate elements
-
-        Example
-        -------
-
-        .. testsetup:: GroupBase.symmetric_difference
-
-            from MDAnalysis.tests.datafiles import PSF, DCD
-            import MDAnalysis as mda
-            u = mda.Universe(PSF, DCD)
-
-        .. doctest:: GroupBase.symmetric_difference
-
-            >>> ag1 = u.atoms[[0, 1, 5, 3, 3, 2]]
-            >>> ag2 = u.atoms[[4, 4, 6, 2, 3, 5]]
-            >>> ag3 = ag1 ^ ag2  # or ag1.symmetric_difference(ag2)
-            >>> ag3.indices  # 0 and 1 are only in ag1, 4 and 6 are only in ag2
-            array([0, 1, 4, 6])
-
-        See Also
-        --------
-        difference
-
-
-        .. versionadded:: 0.16
-        """
-        o_ix = other.ix_array
-        return self._derived_class(np.setxor1d(self._ix, o_ix), self._u)
+        pass
 
     def isdisjoint(self, other):
         """If the Group has no elements in common with the other Group
@@ -2502,282 +1846,19 @@ class GroupBase(_MutableBase):
         return s_ix.issubset(o_ix)
 
     def is_strict_subset(self, other):
-        """If this Group is a subset of another Group but not identical
-
-        Parameters
-        ----------
-        other : Group or Component
-            Group or Component with `other.level` same as `self.level`
-
-        Returns
-        -------
-        bool
-            ``True`` if this Group is a strict subset of the other one
-
-
-        .. versionadded:: 0.16
-        """
-        return self.issubset(other) and not self == other
+        pass
 
     @_only_same_level
     def issuperset(self, other):
-        """If all elements of another Group are part of this Group
-
-        Parameters
-        ----------
-        other : Group or Component
-            Group or Component with `other.level` same as `self.level`
-
-        Returns
-        -------
-        bool
-            ``True`` if this Group is a subset of the other one
-
-
-        .. versionadded:: 0.16
-        """
-        o_ix = set(other.ix_array)
-        s_ix = set(self.ix)
-        return s_ix.issuperset(o_ix)
+        pass
 
     def is_strict_superset(self, other):
-        """If this Group is a superset of another Group but not identical
-
-        Parameters
-        ----------
-        other : Group or Component
-            Group or Component with `other.level` same as `self.level`
-
-        Returns
-        -------
-        bool
-            ``True`` if this Group is a strict superset of the other one
-
-
-        .. versionadded:: 0.16
-        """
-        return self.issuperset(other) and not self == other
+        pass
 
 
 class AtomGroup(GroupBase):
-    """An ordered array of atoms.
-
-    Can be initiated from an iterable of :class:`Atoms<Atom>`::
-
-        ag = AtomGroup([Atom1, Atom2, Atom3])
-
-    Or from providing a list of indices and the
-    :class:`~MDAnalysis.core.universe.Universe` it should belong to::
-
-        ag = AtomGroup([72, 14, 25], u)
-
-    Alternatively, an :class:`AtomGroup` is generated by indexing/slicing
-    another :class:`AtomGroup`, such as the group of all :class:`Atoms<Atom>` in
-    the :class:`~MDAnalysis.core.universe.Universe` at
-    :attr:`MDAnalysis.core.universe.Universe.atoms`.
-
-    An :class:`AtomGroup` can be indexed and sliced like a list::
-
-        ag[0], ag[-1]
-
-    will return the first and the last :class:`Atom` in the group whereas the
-    slice::
-
-        ag[0:6:2]
-
-    returns an :class:`AtomGroup` of every second element, corresponding to
-    indices 0, 2, and 4.
-
-    It also supports "advanced slicing" when the argument is a
-    :class:`numpy.ndarray` or a :class:`list`::
-
-        aslice = [0, 3, -1, 10, 3]
-        ag[aslice]
-
-    will return a new :class:`AtomGroup` of :class:`Atoms<Atom>` with those
-    indices in the old :class:`AtomGroup`.
-
-    Finally, :class:`AtomGroups<AtomGroup>` can be created from a selection.
-    See :meth:`select_atoms`.
-
-    .. note::
-
-        :class:`AtomGroups<AtomGroup>` originating from a selection are sorted
-        and duplicate elements are removed. This is not true for
-        :class:`AtomGroups<AtomGroup>` produced by slicing. Thus, slicing can be
-        used when the order of atoms is crucial (for instance, in order to
-        define angles or dihedrals).
-
-    :class:`AtomGroups<AtomGroup>` can be compared and combined using group
-    operators. For instance, :class:`AtomGroups<AtomGroup>` can be concatenated
-    using `+` or :meth:`concatenate`::
-
-        ag_concat = ag1 + ag2  # or ag_concat = ag1.concatenate(ag2)
-
-    When groups are concatenated, the order of the :class:`Atoms<Atom>` is
-    conserved. If :class:`Atoms<Atom>` appear several times in one of the
-    groups, the duplicates are kept in the resulting group. On the contrary to
-    :meth:`concatenate`, :meth:`union` treats the :class:`AtomGroups<AtomGroup>`
-    as sets so that duplicates are removed from the resulting group, and
-    :class:`Atoms<Atom>` are ordered. The `|` operator is synomymous to
-    :meth:`union`::
-
-        ag_union = ag1 | ag2  # or ag_union = ag1.union(ag2)
-
-    The opposite operation to :meth:`concatenate` is :meth:`subtract`. This
-    method creates a new group with all the :class:`Atoms<Atom>` of the group
-    that are not in a given other group; the order of the :class:`Atoms<Atom>`
-    is kept, and so are duplicates. :meth:`difference` is the set version of
-    :meth:`subtract`. The resulting group is sorted and deduplicated.
-
-    All set methods are listed in the table below. These methods treat the
-    groups as sorted and deduplicated sets of :class:`Atoms<Atom>`.
-
-    +-------------------------------+------------+----------------------------+
-    | Operation                     | Equivalent | Result                     |
-    +===============================+============+============================+
-    | ``s.isdisjoint(t)``           |            | ``True`` if ``s`` and      |
-    |                               |            | ``t`` do not share         |
-    |                               |            | elements                   |
-    +-------------------------------+------------+----------------------------+
-    | ``s.issubset(t)``             |            | test if all elements of    |
-    |                               |            | ``s`` are part of ``t``    |
-    +-------------------------------+------------+----------------------------+
-    | ``s.is_strict_subset(t)``     |            | test if all elements of    |
-    |                               |            | ``s`` are part of ``t``,   |
-    |                               |            | and ``s != t``             |
-    +-------------------------------+------------+----------------------------+
-    | ``s.issuperset(t)``           |            | test if all elements of    |
-    |                               |            | ``t`` are part of ``s``    |
-    +-------------------------------+------------+----------------------------+
-    | ``s.is_strict_superset(t)``   |            | test if all elements of    |
-    |                               |            | ``t`` are part of ``s``,   |
-    |                               |            | and ``s != t``             |
-    +-------------------------------+------------+----------------------------+
-    | ``s.union(t)``                | ``s | t``  | new Group with elements    |
-    |                               |            | from both ``s`` and ``t``  |
-    +-------------------------------+------------+----------------------------+
-    | ``s.intersection(t)``         | ``s & t``  | new Group with elements    |
-    |                               |            | common to ``s`` and ``t``  |
-    +-------------------------------+------------+----------------------------+
-    | ``s.difference(t)``           | ``s - t``  | new Group with elements of |
-    |                               |            | ``s`` that are not in ``t``|
-    +-------------------------------+------------+----------------------------+
-    | ``s.symmetric_difference(t)`` | ``s ^ t``  | new Group with elements    |
-    |                               |            | that are part of ``s`` or  |
-    |                               |            | ``t`` but not both         |
-    +-------------------------------+------------+----------------------------+
-
-    The following methods keep the order of the atoms as well as duplicates.
-
-    +-------------------------------+------------+----------------------------+
-    | Operation                     | Equivalent | Result                     |
-    +===============================+============+============================+
-    | ``len(s)``                    |            | number of elements (atoms, |
-    |                               |            | residues or segment) in    |
-    |                               |            | the group                  |
-    +-------------------------------+------------+----------------------------+
-    | ``s == t``                    |            | test if ``s`` and ``t``    |
-    |                               |            | contain the same elements  |
-    |                               |            | in the same order          |
-    +-------------------------------+------------+----------------------------+
-    | ``s.concatenate(t)``          | ``s + t``  | new Group with elements    |
-    |                               |            | from ``s`` and from ``t``  |
-    +-------------------------------+------------+----------------------------+
-    | ``s.subtract(t)``             |            | new Group with elements    |
-    |                               |            | from ``s`` that are not    |
-    |                               |            | in ``t``                   |
-    +-------------------------------+------------+----------------------------+
-
-    The `in` operator allows to test if an :class:`Atom` is in the
-    :class:`AtomGroup`.
-
-    :class:`AtomGroup` instances are always bound to a
-    :class:`MDAnalysis.core.universe.Universe`. They cannot exist in isolation.
-
-    During serialization, :class:`AtomGroup` will be pickled with its bound
-    :class:`MDAnalysis.core.universe.Universe` which means after unpickling,
-    a new :class:`MDAnalysis.core.universe.Universe` will be created and
-    be attached by the new :class:`AtomGroup`. If the Universe is serialized
-    with its :class:`AtomGroup`, they will still be bound together afterwards:
-
-    .. testsetup:: AtomGroup
-
-        import MDAnalysis as mda
-        from MDAnalysis.tests.datafiles import PSF, DCD
-
-    .. doctest:: AtomGroup
-
-        >>> import pickle
-
-        >>> u = mda.Universe(PSF, DCD)
-        >>> g = u.atoms
-
-        >>> g_pickled = pickle.loads(pickle.dumps(g))
-        >>> print("g_pickled.universe is u: ", u is g_pickled.universe)
-        g_pickled.universe is u:  False
-
-        >>> g_pickled, u_pickled = pickle.loads(pickle.dumps((g, u)))
-        >>> print("g_pickled.universe is u_pickled: ",
-        ...       u_pickled is g_pickled.universe)
-        g_pickled.universe is u_pickled:  True
-
-    If multiple :class:`AtomGroup` are bound to the same
-    :class:`MDAnalysis.core.universe.Universe`, they will bound to the same one
-    after serialization:
-
-    .. doctest:: AtomGroup
-
-        >>> import pickle
-
-        >>> u = mda.Universe(PSF, DCD)
-        >>> g = u.atoms
-        >>> h = u.atoms
-
-        >>> g_pickled = pickle.loads(pickle.dumps(g))
-        >>> h_pickled = pickle.loads(pickle.dumps(h))
-        >>> print("g_pickled.universe is h_pickled.universe: ",
-        ...       g_pickled.universe is h_pickled.universe)
-        g_pickled.universe is h_pickled.universe:  False
-
-        >>> g_pickled, h_pickled = pickle.loads(pickle.dumps((g, h)))
-        >>> print("g_pickled.universe is h_pickled.universe: ",
-        ...       g_pickled.universe is h_pickled.universe)
-        g_pickled.universe is h_pickled.universe:  True
-
-    The aforementioned two cases are useful for implementation of parallel
-    analysis base classes. First, you always get an independent
-    :class:`MDAnalysis.core.universe.Universe`
-    in the new process; you don't have to worry about detaching and reattaching
-    Universe with :class:`AtomGroup`. It also means the state of the
-    new pickled AtomGroup will not be changed with the old Universe,
-    So either the Universe has to pickled together with the AtomGroup
-    (e.g. as a tuple, or as attributes of the object to be pickled), or the
-    implicit new Universe (`AtomGroup.Universe`) needs to be used.
-    Second, When multiple AtomGroup need to be pickled, they will recognize if
-    they belong to the same Univese or not.
-    Also keep in mind that they need to be pickled together.
-
-    See Also
-    --------
-    :class:`MDAnalysis.core.universe.Universe`
-
-
-    .. deprecated:: 0.16.2
-       *Instant selectors* of :class:`AtomGroup` will be removed in the 1.0
-       release.
-    .. versionchanged:: 1.0.0
-       Removed instant selectors, use select_atoms('name ...') to select
-       atoms by name.
-    .. versionchanged:: 2.0.0
-       :class:`AtomGroup` can always be pickled with or without its universe,
-       instead of failing when not finding its anchored universe.
-    .. versionchanged:: 2.1.0
-       Indexing an AtomGroup with ``None`` raises a ``TypeError``.
-    """
 
     def __getattr__(self, attr):
-        # special-case timestep info
         if attr in ("velocities", "forces"):
             raise NoDataError("This Timestep has no " + attr)
         elif attr == "positions":
@@ -2806,11 +1887,7 @@ class AtomGroup(GroupBase):
 
     @property
     def n_atoms(self):
-        """Number of atoms in the :class:`AtomGroup`.
-
-        Equivalent to ``len(self)``.
-        """
-        return len(self)
+        pass
 
     @property
     def residues(self):
@@ -2826,7 +1903,6 @@ class AtomGroup(GroupBase):
 
     @residues.setter
     def residues(self, new):
-        # Can set with Res, ResGroup or list/tuple of Res
         if isinstance(new, Residue):
             r_ix = itertools.cycle((new.resindex,))
         elif isinstance(new, ResidueGroup):
@@ -2849,35 +1925,16 @@ class AtomGroup(GroupBase):
                 "Incorrect size: {} for AtomGroup of size: {}"
                 "".format(len(new), len(self))
             )
-        # Optimisation TODO:
-        # This currently rebuilds the tt len(self) times
-        # Ideally all changes would happen and *afterwards* tables are built
-        # Alternatively, if the changes didn't rebuild table, this list
-        # comprehension isn't terrible.
         for at, r in zip(self, r_ix):
             self.universe._topology.tt.move_atom(at.ix, r)
 
     @property
     def n_residues(self):
-        """Number of unique :class:`Residues<Residue>` present in the
-        :class:`AtomGroup`.
-
-        Equivalent to ``len(self.residues)``.
-
-        """
-        return len(self.residues)
+        pass
 
     @property
     def segments(self):
-        """A sorted :class:`SegmentGroup` of the unique segments present in the
-        :class:`AtomGroup`.
-        """
-        sg = self.universe.segments[unique_int_1d(self.segindices)]
-        sg._cache["isunique"] = True
-        sg._cache["issorted"] = True
-        sg._cache["sorted_unique"] = sg
-        sg._cache["unsorted_unique"] = sg
-        return sg
+        pass
 
     @segments.setter
     def segments(self, new):
@@ -2888,41 +1945,9 @@ class AtomGroup(GroupBase):
 
     @property
     def n_segments(self):
-        """Number of unique segments present in the :class:`AtomGroup`.
+        pass
 
-        Equivalent to ``len(self.segments)``.
-        """
-        return len(self.segments)
 
-    @property
-    @cached("unique_restore_mask")
-    def _unique_restore_mask(self):
-        # The _unique_restore_mask property's cache is populated whenever the
-        # AtomGroup.unique property of a *non-unique* AtomGroup is accessed.
-        # If _unique_restore_mask is not cached, it is *definitely* used in the
-        # wrong place, so we raise an exception here. In principle, the
-        # exception should be an AttributeError, but the error message would
-        # then be replaced by the __getattr__() error message. To prevent the
-        # message from being overridden, we raise a RuntimeError instead.
-        if self.isunique:
-            msg = (
-                "{0}._unique_restore_mask is not available if the {0} is "
-                "unique. ".format(self.__class__.__name__)
-            )
-        else:
-            msg = (
-                "{0}._unique_restore_mask is only available after "
-                "accessing {0}.unique. ".format(self.__class__.__name__)
-            )
-        msg += (
-            "If you see this error message in an unmodified release "
-            "version of MDAnalysis, this is almost certainly a bug!"
-        )
-        raise RuntimeError(msg)
-
-    @_unique_restore_mask.setter
-    def _unique_restore_mask(self, mask):
-        self._cache["unique_restore_mask"] = mask
 
     @property
     def unique(self):
@@ -3018,121 +2043,23 @@ class AtomGroup(GroupBase):
 
     @property
     def positions(self):
-        r"""Coordinates of the :class:`Atoms<Atom>` in the :class:`AtomGroup`.
+        pass
 
-        A :class:`numpy.ndarray` with
-        :attr:`~numpy.ndarray.shape`\ ``=(``\ :attr:`~AtomGroup.n_atoms`\ ``, 3)``
-        and :attr:`~numpy.ndarray.dtype`\ ``=numpy.float32``.
-
-        The positions can be changed by assigning an array of the appropriate
-        shape, i.e., either ``(``\ :attr:`~AtomGroup.n_atoms`\ ``, 3)`` to
-        assign individual coordinates, or ``(3,)`` to assign the *same*
-        coordinate to all :class:`Atoms<Atom>` (e.g.,
-        ``ag.positions = array([0,0,0])`` will move all :class:`Atoms<Atom>`
-        to the origin).
-
-        .. note:: Changing positions is not reflected in any files; reading any
-                  frame from the
-                  :attr:`~MDAnalysis.core.universe.Universe.trajectory` will
-                  replace the change with that from the file *except* if the
-                  :attr:`~MDAnalysis.core.universe.Universe.trajectory` is held
-                  in memory, e.g., when the
-                  :meth:`~MDAnalysis.core.universe.Universe.transfer_to_memory`
-                  method was used.
-
-        Raises
-        ------
-        ~MDAnalysis.exceptions.NoDataError
-            If the underlying :class:`~MDAnalysis.coordinates.timestep.Timestep`
-            does not contain
-            :attr:`~MDAnalysis.coordinates.timestep.Timestep.positions`.
-        """
-        return self.universe.trajectory.ts.positions[self.ix]
-
-    @positions.setter
-    def positions(self, values):
-        ts = self.universe.trajectory.ts
-        ts.positions[self.ix, :] = values
 
     @property
     def velocities(self):
-        r"""Velocities of the :class:`Atoms<Atom>` in the :class:`AtomGroup`.
+        pass
 
-        A :class:`numpy.ndarray` with
-        :attr:`~numpy.ndarray.shape`\ ``=(``\ :attr:`~AtomGroup.n_atoms`\ ``, 3)``
-        and :attr:`~numpy.ndarray.dtype`\ ``=numpy.float32``.
-
-        The velocities can be changed by assigning an array of the appropriate
-        shape, i.e. either ``(``\ :attr:`~AtomGroup.n_atoms`\ ``, 3)`` to assign
-        individual velocities or ``(3,)`` to assign the *same* velocity to all
-        :class:`Atoms<Atom>` (e.g. ``ag.velocities = array([0,0,0])`` will give
-        all :class:`Atoms<Atom>` zero :attr:`~Atom.velocity`).
-
-        Raises
-        ------
-        ~MDAnalysis.exceptions.NoDataError
-            If the underlying :class:`~MDAnalysis.coordinates.timestep.Timestep`
-            does not contain
-            :attr:`~MDAnalysis.coordinates.timestep.Timestep.velocities`.
-        """
-        ts = self.universe.trajectory.ts
-        return np.array(ts.velocities[self.ix])
-
-    @velocities.setter
-    def velocities(self, values):
-        ts = self.universe.trajectory.ts
-        ts.velocities[self.ix, :] = values
 
     @property
     def forces(self):
-        r"""Forces on each :class:`Atom` in the :class:`AtomGroup`.
+        pass
 
-        A :class:`numpy.ndarray` with
-        :attr:`~numpy.ndarray.shape`\ ``=(``\ :attr:`~AtomGroup.n_atoms`\ ``, 3)``
-        and :attr:`~numpy.ndarray.dtype`\ ``=numpy.float32``.
-
-        The forces can be changed by assigning an array of the appropriate
-        shape, i.e. either ``(``\ :attr:`~AtomGroup.n_atoms`\ ``, 3)`` to assign
-        individual forces or ``(3,)`` to assign the *same* force to all
-        :class:`Atoms<Atom>` (e.g. ``ag.forces = array([0,0,0])`` will give all
-        :class:`Atoms<Atom>` a zero :attr:`~Atom.force`).
-
-        Raises
-        ------
-        ~MDAnalysis.exceptions.NoDataError
-            If the :class:`~MDAnalysis.coordinates.timestep.Timestep` does not
-            contain :attr:`~MDAnalysis.coordinates.timestep.Timestep.forces`.
-        """
-        ts = self.universe.trajectory.ts
-        return ts.forces[self.ix]
-
-    @forces.setter
-    def forces(self, values):
-        ts = self.universe.trajectory.ts
-        ts.forces[self.ix, :] = values
 
     @property
     def ts(self):
-        """Temporary Timestep that contains the selection coordinates.
+        pass
 
-        A :class:`~MDAnalysis.coordinates.timestep.Timestep` instance,
-        which can be passed to a trajectory writer.
-
-        If :attr:`~AtomGroup.ts` is modified then these modifications
-        will be present until the frame number changes (which
-        typically happens when the underlying
-        :attr:`~MDAnalysis.core.universe.Universe.trajectory` frame changes).
-
-        It is not possible to assign a new
-        :class:`~MDAnalysis.coordinates.timestep.Timestep` to the
-        :attr:`AtomGroup.ts` attribute; change attributes of the object.
-        """
-        trj_ts = self.universe.trajectory.ts  # original time step
-
-        return trj_ts.copy_slice(self.indices)
-
-    # As with universe.select_atoms, needing to fish out specific kwargs
-    # (namely, 'updating') doesn't allow a very clean signature.
 
     def select_atoms(
         self,
@@ -3574,7 +2501,6 @@ class AtomGroup(GroupBase):
         if updating:
             atomgrp = UpdatingAtomGroup(self, selections, sel_strs)
         else:
-            # Apply the first selection and sum to it
             atomgrp = sum(
                 [sel.apply(self) for sel in selections[1:]],
                 selections[0].apply(self),
@@ -3602,7 +2528,6 @@ class AtomGroup(GroupBase):
         if level == "atom":
             return [self.universe.atoms[[a.ix]] for a in self]
 
-        # higher level groupings
         try:
             levelindices = getattr(self, accessors[level])
         except AttributeError:
@@ -3667,7 +2592,6 @@ class AtomGroup(GroupBase):
                 u.add_TopologyAttr(attr)
                 return attr
 
-        # indices of bonds
         guesser = DefaultGuesser(
             None,
             fudge_factor=fudge_factor,
@@ -3690,117 +2614,27 @@ class AtomGroup(GroupBase):
 
     @property
     def bond(self):
-        """This :class:`AtomGroup` represented as a
-        :class:`MDAnalysis.core.topologyobjects.Bond` object
-
-        Raises
-        ------
-        ValueError
-            If the :class:`AtomGroup` is not length 2
-
-
-        .. versionadded:: 0.11.0
-        """
-        if len(self) != 2:
-            raise ValueError(
-                "bond only makes sense for a group with exactly 2 atoms"
-            )
-        return topologyobjects.Bond(self.ix, self.universe)
+        pass
 
     @property
     def angle(self):
-        """This :class:`AtomGroup` represented as an
-        :class:`MDAnalysis.core.topologyobjects.Angle` object
-
-        Raises
-        ------
-        ValueError
-            If the :class:`AtomGroup` is not length 3
-
-
-        .. versionadded:: 0.11.0
-        """
-        if len(self) != 3:
-            raise ValueError(
-                "angle only makes sense for a group with exactly 3 atoms"
-            )
-        return topologyobjects.Angle(self.ix, self.universe)
+        pass
 
     @property
     def dihedral(self):
-        """This :class:`AtomGroup` represented as a
-        :class:`~MDAnalysis.core.topologyobjects.Dihedral` object
-
-        Raises
-        ------
-        ValueError
-            If the :class:`AtomGroup` is not length 4
-
-
-        .. versionadded:: 0.11.0
-        """
-        if len(self) != 4:
-            raise ValueError(
-                "dihedral only makes sense for a group with exactly 4 atoms"
-            )
-        return topologyobjects.Dihedral(self.ix, self.universe)
+        pass
 
     @property
     def improper(self):
-        """This :class:`AtomGroup` represented as an
-        :class:`MDAnalysis.core.topologyobjects.ImproperDihedral` object
-
-        Raises
-        ------
-        ValueError
-            If the :class:`AtomGroup` is not length 4
-
-
-        .. versionadded:: 0.11.0
-        """
-        if len(self) != 4:
-            raise ValueError(
-                "improper only makes sense for a group with exactly 4 atoms"
-            )
-        return topologyobjects.ImproperDihedral(self.ix, self.universe)
+        pass
 
     @property
     def ureybradley(self):
-        """This :class:`AtomGroup` represented as an
-        :class:`MDAnalysis.core.topologyobjects.UreyBradley` object
-
-        Raises
-        ------
-        ValueError
-            If the :class:`AtomGroup` is not length 2
-
-
-        .. versionadded:: 1.0.0
-        """
-        if len(self) != 2:
-            raise ValueError(
-                "urey bradley only makes sense for a group with exactly 2 atoms"
-            )
-        return topologyobjects.UreyBradley(self.ix, self.universe)
+        pass
 
     @property
     def cmap(self):
-        """This :class:`AtomGroup` represented as an
-        :class:`MDAnalysis.core.topologyobjects.CMap` object
-
-        Raises
-        ------
-        ValueError
-            If the :class:`AtomGroup` is not length 5
-
-
-        .. versionadded:: 1.0.0
-        """
-        if len(self) != 5:
-            raise ValueError(
-                "cmap only makes sense for a group with exactly 5 atoms"
-            )
-        return topologyobjects.CMap(self.ix, self.universe)
+        pass
 
     convert_to = Accessor("convert_to", ConverterWrapper)
 
@@ -3861,9 +2695,7 @@ class AtomGroup(GroupBase):
         .. versionchanged:: 0.19.0
             Can write multiframe trajectories with the 'frames' argument.
         """
-        # TODO: Add a 'verbose' option alongside 'frames'.
 
-        # check that AtomGroup actually has any atoms (Issue #434)
         if len(self.atoms) == 0:
             raise IndexError("Cannot write an AtomGroup with 0 atoms")
 
@@ -3871,8 +2703,6 @@ class AtomGroup(GroupBase):
         if frames is None or frames == "all":
             trj_frames = trj[::]
         elif isinstance(frames, numbers.Integral):
-            # We accept everything that indexes a trajectory and returns a
-            # subset of it. Though, numbers return a Timestep instead.
             raise TypeError('The "frames" argument cannot be a number.')
         else:
             try:
@@ -3896,12 +2726,6 @@ class AtomGroup(GroupBase):
             ext=file_format if file_format is not None else "PDB",
             keep=True,
         )
-        # Some writer behave differently when they are given a "multiframe"
-        # argument. It is the case of the PDB writer tht writes models when
-        # "multiframe" is True.
-        # We want to honor what the user provided with the argument if
-        # provided explicitly. If not, then we need to figure out if we write
-        # multiple frames or not.
         multiframe = kwargs.pop("multiframe", None)
         if len(trj_frames) > 1 and multiframe == False:
             raise ValueError(
@@ -3910,15 +2734,10 @@ class AtomGroup(GroupBase):
             )
         elif multiframe is None:
             if frames is None:
-                # By default we only write the current frame.
                 multiframe = False
             else:
                 multiframe = len(trj_frames) > 1
 
-        # From the following blocks, one must pass.
-        # Both can't pass as the extensions don't overlap.
-        # Try and select a Class using get_ methods (becomes `writer`)
-        # Once (and if!) class is selected, use it in with block
         try:
             writer = get_writer_for(
                 filename, format=file_format, multiframe=multiframe
@@ -3939,8 +2758,6 @@ class AtomGroup(GroupBase):
             return
 
         try:
-            # here `file_format` is only used as default,
-            # anything pulled off `filename` will be used preferentially
             writer = get_selection_writer_for(
                 filename, file_format if file_format is not None else "PDB"
             )
@@ -4036,24 +2853,6 @@ class AtomGroup(GroupBase):
 
 
 class ResidueGroup(GroupBase):
-    """ResidueGroup base class.
-
-    This class is used by a :class:`~MDAnalysis.core.universe.Universe` for
-    generating its Topology-specific :class:`ResidueGroup` class. All the
-    :class:`~MDAnalysis.core.topologyattrs.TopologyAttr` components are obtained
-    from :class:`GroupBase`, so this class only includes ad-hoc methods
-    specific to :class:`ResidueGroups<ResidueGroup>`.
-
-    ResidueGroups can be compared and combined using group operators. See the
-    list of these operators on :class:`GroupBase`.
-
-    .. deprecated:: 0.16.2
-       *Instant selectors* of Segments will be removed in the 1.0 release.
-    .. versionchanged:: 1.0.0
-       Removed instant selectors, use select_atoms instead
-    .. versionchanged:: 2.1.0
-       Indexing an ResidueGroup with ``None`` raises a ``TypeError``.
-    """
 
     def __reduce__(self):
         return (_unpickle2, (self.universe, self.ix, ResidueGroup))
@@ -4068,21 +2867,12 @@ class ResidueGroup(GroupBase):
         """
         u = self.universe
         ag = u.atoms[u._topology.tt.residues2atoms_1d(self._ix)]
-        # If the ResidueGroup is known to be unique, this also holds for the
-        # atoms therein, since atoms can only belong to one residue at a time.
-        # On the contrary, if the ResidueGroup is not unique, this does not
-        # imply non-unique atoms, since residues might be empty.
         ag._set_unique_caches_from(self)
         return ag
 
     @property
     def n_atoms(self):
-        """Number of :class:`Atoms<Atom>` present in this :class:`ResidueGroup`,
-        including duplicate residues (and thus, duplicate atoms).
-
-        Equivalent to ``len(self.atoms)``.
-        """
-        return len(self.atoms)
+        pass
 
     @property
     def residues(self):
@@ -4103,64 +2893,16 @@ class ResidueGroup(GroupBase):
 
     @property
     def n_residues(self):
-        """Number of residues in the :class:`ResidueGroup`.
-
-        Equivalent to ``len(self)``.
-        """
-        return len(self)
+        pass
 
     @property
     def segments(self):
-        """Get sorted :class:`SegmentGroup` of the unique segments present in
-        the :class:`ResidueGroup`.
-        """
-        sg = self.universe.segments[unique_int_1d(self.segindices)]
-        sg._cache["isunique"] = True
-        sg._cache["issorted"] = True
-        sg._cache["sorted_unique"] = sg
-        sg._cache["unsorted_unique"] = sg
-        return sg
+        pass
 
-    @segments.setter
-    def segments(self, new):
-        # Can set with Seg, SegGroup or list/tuple of Seg
-        if isinstance(new, Segment):
-            s_ix = itertools.cycle((new.segindex,))
-        elif isinstance(new, SegmentGroup):
-            s_ix = new.segindices
-        else:
-            try:
-                s_ix = [s.segindex for s in new]
-            except AttributeError:
-                errmsg = (
-                    "Can only set ResidueGroup segments to Segment "
-                    "or SegmentGroup, not {}".format(
-                        ", ".join(
-                            type(r) for r in new if not isinstance(r, Segment)
-                        )
-                    )
-                )
-                raise TypeError(errmsg) from None
-        if not isinstance(s_ix, itertools.cycle) and len(s_ix) != len(self):
-            raise ValueError(
-                "Incorrect size: {} for ResidueGroup of size: {}"
-                "".format(len(new), len(self))
-            )
-        # Optimisation TODO:
-        # This currently rebuilds the tt len(self) times
-        # Ideally all changes would happen and *afterwards* tables are built
-        # Alternatively, if the changes didn't rebuild table, this list
-        # comprehension isn't terrible.
-        for r, s in zip(self, s_ix):
-            self.universe._topology.tt.move_residue(r.ix, s)
 
     @property
     def n_segments(self):
-        """Number of unique segments present in the ResidueGroup.
-
-        Equivalent to ``len(self.segments)``.
-        """
-        return len(self.segments)
+        pass
 
     @property
     def unique(self):
@@ -4254,24 +2996,6 @@ class ResidueGroup(GroupBase):
 
 
 class SegmentGroup(GroupBase):
-    """:class:`SegmentGroup` base class.
-
-    This class is used by a :class:`~MDAnalysis.core.universe.Universe` for
-    generating its Topology-specific :class:`SegmentGroup` class. All the
-    :class:`~MDAnalysis.core.topologyattrs.TopologyAttr` components are obtained
-    from :class:`GroupBase`, so this class only includes ad-hoc methods specific
-    to :class:`SegmentGroups<SegmentGroup>`.
-
-    :class:`SegmentGroups<SegmentGroup>` can be compared and combined using
-    group operators. See the list of these operators on :class:`GroupBase`.
-
-    .. deprecated:: 0.16.2
-       *Instant selectors* of Segments will be removed in the 1.0 release.
-    .. versionchanged:: 1.0.0
-       Removed instant selectors, use select_atoms instead
-    .. versionchanged:: 2.1.0
-       Indexing an SegmentGroup with ``None`` raises a ``TypeError``.
-    """
 
     def __reduce__(self):
         return (_unpickle2, (self.universe, self.ix, SegmentGroup))
@@ -4287,21 +3011,12 @@ class SegmentGroup(GroupBase):
         """
         u = self.universe
         ag = u.atoms[u._topology.tt.segments2atoms_1d(self._ix)]
-        # If the SegmentGroup is known to be unique, this also holds for the
-        # residues therein, and thus, also for the atoms in those residues.
-        # On the contrary, if the SegmentGroup is not unique, this does not
-        # imply non-unique atoms, since segments or residues might be empty.
         ag._set_unique_caches_from(self)
         return ag
 
     @property
     def n_atoms(self):
-        """Number of atoms present in the :class:`SegmentGroup`, including
-        duplicate segments (and thus, duplicate atoms).
-
-        Equivalent to ``len(self.atoms)``.
-        """
-        return len(self.atoms)
+        pass
 
     @property
     def residues(self):
@@ -4313,46 +3028,20 @@ class SegmentGroup(GroupBase):
         removed.
         """
         rg = self.universe.residues[np.concatenate(self.resindices)]
-        # If the SegmentGroup is known to be unique, this also holds for the
-        # residues therein. On the contrary, if the SegmentGroup is not unique,
-        # this does not imply non-unique residues, since segments might be
-        # empty.
         rg._set_unique_caches_from(self)
         return rg
 
     @property
     def n_residues(self):
-        """Number of residues present in this :class:`SegmentGroup`, including
-        duplicate segments (and thus, residues).
-
-        Equivalent to ``len(self.residues)``.
-        """
-        return len(self.residues)
+        pass
 
     @property
     def segments(self):
-        """The :class:`SegmentGroup` itself.
-
-        See Also
-        --------
-        copy : return a true copy of the :class:`SegmentGroup`
-
-
-        .. versionchanged:: 0.19.0
-           In previous versions, this returned a copy, but now
-           the :class:`SegmentGroup` itself is returned. This should
-           not affect any code but only speed up calculations.
-
-        """
-        return self
+        pass
 
     @property
     def n_segments(self):
-        """Number of segments in the :class:`SegmentGroup`.
-
-        Equivalent to ``len(self)``.
-        """
-        return len(self)
+        pass
 
     @property
     def unique(self):
@@ -4447,14 +3136,8 @@ class SegmentGroup(GroupBase):
 
 @functools.total_ordering
 class ComponentBase(_MutableBase):
-    r"""Base class from which a :class:`~MDAnalysis.core.universe.Universe`\ 's
-    Component class is built.
-
-    Components are the individual objects that are found in Groups.
-    """
 
     def __init__(self, ix, u):
-        # index of component
         if not isinstance(ix, numbers.Integral):
             raise IndexError(
                 "Component can only be indexed by a single integer"
@@ -4544,43 +3227,17 @@ class ComponentBase(_MutableBase):
                 )
             )
 
-    @property
-    def universe(self):
-        return self._u
 
     @property
     def ix(self):
-        """Unique index of this component.
-
-        If this component is an :class:`Atom`, this is the index of the
-        :class:`Atom`.
-        If it is a :class:`Residue`, this is the index of the :class:`Residue`.
-        If it is a :class:`Segment`, this is the index of the :class:`Segment`.
-        """
-        return self._ix
+        pass
 
     @property
     def ix_array(self):
-        """Unique index of this component as an array.
-
-        This method gives a consistent API between components and groups.
-
-        See Also
-        --------
-        ix
-        """
-        return np.array([self.ix], dtype=np.intp)
+        pass
 
 
 class Atom(ComponentBase):
-    """:class:`Atom` base class.
-
-    This class is used by a :class:`~MDAnalysis.core.universe.Universe` for
-    generating its Topology-specific :class:`Atom` class. All the
-    :class:`~MDAnalysis.core.topologyattrs.TopologyAttr` components are obtained
-    from :class:`ComponentBase`, so this class only includes ad-hoc methods
-    specific to :class:`Atoms<Atom>`.
-    """
 
     def __repr__(self):
         me = "<Atom {}:".format(self.ix + 1)
@@ -4602,7 +3259,6 @@ class Atom(ComponentBase):
         return (_unpickle2, (self.universe, self.ix, Atom))
 
     def __getattr__(self, attr):
-        # special-case timestep info
         ts = {"velocity": "velocities", "force": "forces"}
         if attr in ts:
             raise NoDataError("This Timestep has no " + ts[attr])
@@ -4610,22 +3266,8 @@ class Atom(ComponentBase):
             raise NoDataError("This Universe has no coordinates")
         return super(Atom, self).__getattr__(attr)
 
-    @property
-    def residue(self):
-        return self.universe.residues[self.universe._topology.resindices[self]]
 
-    @residue.setter
-    def residue(self, new):
-        if not isinstance(new, Residue):
-            raise TypeError(
-                "Can only set Atom residue to Residue, not {}"
-                "".format(type(new))
-            )
-        self.universe._topology.tt.move_atom(self.ix, new.resindex)
 
-    @property
-    def segment(self):
-        return self.universe.segments[self.universe._topology.segindices[self]]
 
     @segment.setter
     def segment(self, new):
@@ -4635,87 +3277,21 @@ class Atom(ComponentBase):
 
     @property
     def position(self):
-        """Coordinates of the atom.
+        pass
 
-        The position can be changed by assigning an array of length (3,).
-
-        .. note:: changing the position is not reflected in any files; reading
-                  any frame from the trajectory will replace the change with
-                  that from the file
-
-        Raises
-        ------
-        ~MDAnalysis.exceptions.NoDataError
-            If the underlying :class:`~MDAnalysis.coordinates.timestep.Timestep`
-            does not contain
-            :attr:`~MDAnalysis.coordinates.timestep.Timestep.positions`.
-        """
-        return self.universe.trajectory.ts.positions[self.ix].copy()
-
-    @position.setter
-    def position(self, values):
-        self.universe.trajectory.ts.positions[self.ix, :] = values
 
     @property
     def velocity(self):
-        """Velocity of the atom.
+        pass
 
-        The velocity can be changed by assigning an array of shape ``(3,)``.
-
-        .. note:: changing the velocity is not reflected in any files; reading
-                  any frame from the trajectory will replace the change with
-                  that from the file
-
-        Raises
-        ------
-        ~MDAnalysis.exceptions.NoDataError
-            If the underlying :class:`~MDAnalysis.coordinates.timestep.Timestep`
-            does not contain
-            :attr:`~MDAnalysis.coordinates.timestep.Timestep.velocities`.
-        """
-        ts = self.universe.trajectory.ts
-        return ts.velocities[self.ix].copy()
-
-    @velocity.setter
-    def velocity(self, values):
-        ts = self.universe.trajectory.ts
-        ts.velocities[self.ix, :] = values
 
     @property
     def force(self):
-        """Force on the atom.
+        pass
 
-        The force can be changed by assigning an array of shape ``(3,)``.
-
-        .. note:: changing the force is not reflected in any files; reading any
-                  frame from the trajectory will replace the change with that
-                  from the file
-
-        Raises
-        ------
-        ~MDAnalysis.exceptions.NoDataError
-            If the underlying :class:`~MDAnalysis.coordinates.timestep.Timestep`
-            does not contain
-            :attr:`~MDAnalysis.coordinates.timestep.Timestep.forces`.
-        """
-        ts = self.universe.trajectory.ts
-        return ts.forces[self.ix].copy()
-
-    @force.setter
-    def force(self, values):
-        ts = self.universe.trajectory.ts
-        ts.forces[self.ix, :] = values
 
 
 class Residue(ComponentBase):
-    """:class:`Residue` base class.
-
-    This class is used by a :class:`~MDAnalysis.core.universe.Universe` for
-    generating its Topology-specific :class:`Residue` class. All the
-    :class:`~MDAnalysis.core.topologyattrs.TopologyAttr` components are obtained
-    from :class:`ComponentBase`, so this class only includes ad-hoc methods
-    specific to :class:`Residues<Residue>`.
-    """
 
     def __repr__(self):
         me = "<Residue"
@@ -4743,36 +3319,11 @@ class Residue(ComponentBase):
 
     @property
     def segment(self):
-        """The :class:`Segment` this :class:`Residue` belongs to."""
-        return self.universe.segments[self.universe._topology.segindices[self]]
+        pass
 
-    @segment.setter
-    def segment(self, new):
-        if not isinstance(new, Segment):
-            raise TypeError(
-                "Can only set Residue segment to Segment, not {}"
-                "".format(type(new))
-            )
-        self.universe._topology.tt.move_residue(self.ix, new.segindex)
 
 
 class Segment(ComponentBase):
-    """:class:`Segment` base class.
-
-    This class is used by a :class:`~MDAnalysis.core.universe.Universe` for
-    generating its Topology-specific :class:`Segment` class. All the
-    :class:`~MDAnalysis.core.topologyattrs.TopologyAttr` components are obtained
-    from :class:`ComponentBase`, so this class only includes ad-hoc methods
-    specific to :class:`Segments<Segment>`.
-
-    .. deprecated:: 0.16.2
-       *Instant selectors* of :class:`Segments<Segment>` will be removed in the
-       1.0 release.
-    .. versionchanged:: 1.0.0
-       Removed instant selectors, use either segment.residues[...] to select
-       residue by number, or segment.residues[segment.residue.resnames = ...]
-       to select by resname.
-    """
 
     def __repr__(self):
         me = "<Segment"
@@ -4810,21 +3361,15 @@ class Segment(ComponentBase):
         return rg
 
 
-# Accessing these attrs doesn't trigger an update. The class and instance
-# methods of UpdatingAtomGroup that are used during __init__ must all be
-# here, otherwise we get __getattribute__ infinite loops.
 _UAG_SHORTCUT_ATTRS = {
-    # Class information of the UAG
     "__class__",
     "_derived_class",
-    # Metadata of the UAG
     "_base_group",
     "_selections",
     "_lastupdate",
     "level",
     "_u",
     "universe",
-    # Methods of the UAG
     "_ensure_updated",
     "is_uptodate",
     "update_selection",
@@ -4832,24 +3377,7 @@ _UAG_SHORTCUT_ATTRS = {
 
 
 class UpdatingAtomGroup(AtomGroup):
-    """:class:`AtomGroup` subclass that dynamically updates its selected atoms.
 
-    Accessing any attribute/method of an :class:`UpdatingAtomGroup` instance
-    triggers a check for the last frame the group was updated. If the last
-    frame matches the current trajectory frame, the attribute is returned
-    normally; otherwise the group is updated (the stored selections are
-    re-applied), and only then is the attribute returned.
-
-
-    .. versionadded:: 0.16.0
-    """
-
-    # WARNING: This class has __getattribute__ and __getattr__ methods (the
-    # latter inherited from AtomGroup). Because of this bugs introduced in the
-    # class that cause an AttributeError may be very hard to diagnose and
-    # debug: the most obvious symptom is an infinite loop going through both
-    # __getattribute__ and __getattr__, and a solution might be to add said
-    # attribute to _UAG_SHORTCUT_ATTRS.
 
     def __init__(self, base_group, selections, strings):
         """
@@ -4861,8 +3389,6 @@ class UpdatingAtomGroup(AtomGroup):
         selections : a tuple of :class:`~MDAnalysis.core.selection.Selection`
             instances selections ready to be applied to *base_group*.
         """
-        # Because we're implementing __getattribute__, which needs _u for
-        # its check, no self.attribute access can be made before this line
         self._u = base_group.universe
         self._selections = selections
         self._selection_strings = strings
@@ -4870,8 +3396,6 @@ class UpdatingAtomGroup(AtomGroup):
         self._lastupdate = None
         self._derived_class = base_group._derived_class
         if self._selections:
-            # Allows the creation of a cheap placeholder UpdatingAtomGroup
-            # by passing an empty selection tuple.
             self._ensure_updated()
 
     def update_selection(self):
@@ -4884,45 +3408,16 @@ class UpdatingAtomGroup(AtomGroup):
         bg = self._base_group
         sels = self._selections
         if sels:
-            # As with select_atoms, we select the first sel and then sum to it.
             ix = sum([sel.apply(bg) for sel in sels[1:]], sels[0].apply(bg)).ix
         else:
             ix = np.array([], dtype=np.intp)
-        # Run back through AtomGroup init with this information to remake
-        # ourselves
         super(UpdatingAtomGroup, self).__init__(ix, self.universe)
         self.is_uptodate = True
 
     @property
     def is_uptodate(self):
-        """
-        Checks whether the selection needs updating based on frame number only.
+        pass
 
-        Modifications to the coordinate data that render selections stale are
-        not caught, and in those cases :attr:`is_uptodate` may return an
-        erroneous value.
-
-        Returns
-        -------
-        bool
-            ``True`` if the group's selection is up-to-date, ``False``
-            otherwise.
-        """
-        try:
-            return self.universe.trajectory.frame == self._lastupdate
-        except AttributeError:  # self.universe has no trajectory
-            return self._lastupdate == -1
-
-    @is_uptodate.setter
-    def is_uptodate(self, value):
-        if value:
-            try:
-                self._lastupdate = self.universe.trajectory.frame
-            except AttributeError:  # self.universe has no trajectory
-                self._lastupdate = -1
-        else:
-            # This always marks the selection as outdated
-            self._lastupdate = None
 
     def _ensure_updated(self):
         """
@@ -4939,19 +3434,11 @@ class UpdatingAtomGroup(AtomGroup):
         return status
 
     def __getattribute__(self, name):
-        # ALL attribute access goes through here
-        # If the requested attribute is public (not starting with '_') and
-        # isn't in the shortcut list, update ourselves
         if not (name.startswith("_") or name in _UAG_SHORTCUT_ATTRS):
             self._ensure_updated()
-        # Going via object.__getattribute__ then bypasses this check stage
         return object.__getattribute__(self, name)
 
     def __reduce__(self):
-        # strategy for unpickling is:
-        # - unpickle base group
-        # - recreate UAG as created through select_atoms (basegroup and selstrs)
-        # even if base_group is a UAG this will work through recursion
         return (
             _unpickle_uag,
             (
@@ -4966,13 +3453,10 @@ class UpdatingAtomGroup(AtomGroup):
         if not self._selection_strings:
             return basestr
         sels = "'{}'".format("' + '".join(self._selection_strings))
-        # Cheap comparison. Might fail for corner cases but this is
-        # mostly cosmetic.
         if self._base_group is self.universe.atoms:
             basegrp = "the entire Universe."
         else:
             basegrp = "another AtomGroup."
-        # With a shorthand to conditionally append the 's' in 'selections'.
         return "{}, with selection{} {} on {}>".format(
             basestr[:-1],
             "s"[len(self._selection_strings) == 1 :],
@@ -5047,8 +3531,6 @@ class UpdatingAtomGroup(AtomGroup):
         )
 
 
-# Define relationships between these classes
-# with Level objects
 _Level = namedtuple("Level", ["name", "singular", "plural"])
 ATOMLEVEL = _Level("atom", Atom, AtomGroup)
 RESIDUELEVEL = _Level("residue", Residue, ResidueGroup)
@@ -5076,24 +3558,5 @@ def requires(*attrs):
         return atomgroup.masses * atomgroup.charges
     """
 
-    def require_dec(func):
-        @functools.wraps(func)
-        def check_args(*args, **kwargs):
-            for a in args:  # for each argument
-                if isinstance(a, AtomGroup):
-                    # Make list of missing attributes
-                    missing = [attr for attr in attrs if not hasattr(a, attr)]
-                    if missing:
-                        raise NoDataError(
-                            "{funcname} failed. "
-                            "AtomGroup is missing the following required "
-                            "attributes: {attrs}".format(
-                                funcname=func.__name__,
-                                attrs=", ".join(missing),
-                            )
-                        )
-            return func(*args, **kwargs)
-
-        return check_args
 
     return require_dec

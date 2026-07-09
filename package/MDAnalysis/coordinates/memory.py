@@ -1,186 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""\
-=========================================================================
-Reading trajectories from memory --- :mod:`MDAnalysis.coordinates.memory`
-=========================================================================
-
-:Author: Wouter Boomsma
-:Year: 2016
-:Copyright: Lesser GNU Public License v2.1+
-:Maintainer: Wouter Boomsma <wb@di.ku.dk>, wouterboomsma on github
-
-
-.. versionadded:: 0.16.0
-
-The module contains a trajectory reader that operates on an array in
-memory, rather than reading from file. This makes it possible to
-operate on raw coordinates using existing MDAnalysis tools. In
-addition, it allows the user to make changes to the coordinates in a
-trajectory (e.g. through
-:attr:`MDAnalysis.core.groups.AtomGroup.positions`) without having
-to write the entire state to file.
-
-
-How to use the :class:`MemoryReader`
-====================================
-
-The :class:`MemoryReader` can be used to either directly generate a
-trajectory as a numpy array or by transferring an existing trajectory
-to memory.
-
-In-memory representation of arbitrary trajectories
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-If sufficient memory is available to hold a whole trajectory in memory
-then analysis can be sped up substantially by transferring the
-trajectory to memory.
-
-The most straightforward use of the :class:`MemoryReader` is to simply
-use the ``in_memory=True`` flag for the
-:class:`~MDAnalysis.core.universe.Universe` class, which
-automatically transfers a trajectory to memory::
-
- import MDAnalysis as mda
- from MDAnalysisTests.datafiles import TPR, XTC
-
- universe = mda.Universe(TPR, XTC, in_memory=True)
-
-Of course, sufficient memory has to be available to hold the whole
-trajectory.
-
-
-Switching a trajectory to an in-memory representation
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The decision to transfer the trajectory to memory can be made at any
-time with the
-:meth:`~MDAnalysis.core.universe.Universe.transfer_to_memory` method
-of a :class:`~MDAnalysis.core.universe.Universe`::
-
-    universe = mda.Universe(TPR, XTC)
-    universe.transfer_to_memory()
-
-This operation may take a while (with `verbose=True` a progress bar is
-displayed) but then subsequent operations on the trajectory directly
-operate on the in-memory array and will be very fast.
-
-
-Constructing a Reader from a numpy array
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-The :class:`MemoryReader` provides great flexibility because it
-becomes possible to create a :class:`~MDAnalysis.core.universe.Universe` directly
-from a numpy array.
-
-A simple example consists of a new universe created from the array
-extracted from a DCD
-:meth:`~MDAnalysis.coordinates.DCD.DCDReader.timeseries`::
-
-    import MDAnalysis as mda
-    from MDAnalysisTests.datafiles import DCD, PSF
-    from MDAnalysis.coordinates.memory import MemoryReader
-
-    universe = mda.Universe(PSF, DCD)
-
-    coordinates = universe.trajectory.timeseries(universe.atoms)
-    universe2 = mda.Universe(PSF, coordinates, format=MemoryReader, order='afc')
-
-
-.. _create-in-memory-trajectory-with-AnalysisFromFunction:
-
-.. rubric:: Creating an in-memory trajectory with
-            :func:`~MDAnalysis.analysis.base.AnalysisFromFunction`
-
-The :meth:`~MDAnalysis.coordinates.DCD.DCDReader.timeseries` is
-currently only implemented for the
-:class:`~MDAnalysis.coordinates.DCD.DCDReader`. However, the
-:func:`MDAnalysis.analysis.base.AnalysisFromFunction` can provide the
-same functionality for any supported trajectory format::
-
-  import MDAnalysis as mda
-  from MDAnalysis.tests.datafiles import PDB, XTC
-
-  from MDAnalysis.coordinates.memory import MemoryReader
-  from MDAnalysis.analysis.base import AnalysisFromFunction
-
-  u = mda.Universe(PDB, XTC)
-
-  coordinates = AnalysisFromFunction(lambda ag: ag.positions.copy(),
-                                     u.atoms).run().results['timeseries']
-  u2 = mda.Universe(PDB, coordinates, format=MemoryReader)
-
-.. _creating-in-memory-trajectory-label:
-
-Creating an in-memory trajectory of a sub-system
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-Creating a trajectory for just a selection of an existing trajectory
-requires the transfer of the appropriate coordinates as well as
-creation of a topology of the sub-system. For the latter one can use
-the :func:`~MDAnalysis.core.universe.Merge` function, for the former
-the :meth:`~MDAnalysis.core.universe.Universe.load_new` method of a
-:class:`~MDAnalysis.core.universe.Universe` together with the
-:class:`MemoryReader`. In the following, an in-memory trajectory of
-only the protein is created::
-
-  import MDAnalysis as mda
-  from MDAnalysis.tests.datafiles import PDB, XTC
-
-  from MDAnalysis.coordinates.memory import MemoryReader
-  from MDAnalysis.analysis.base import AnalysisFromFunction
-
-  u = mda.Universe(PDB, XTC)
-  protein = u.select_atoms("protein")
-
-  coordinates = AnalysisFromFunction(lambda ag: ag.positions.copy(),
-                                     protein).run().results['timeseries']
-  u2 = mda.Merge(protein)            # create the protein-only Universe
-  u2.load_new(coordinates, format=MemoryReader)
-
-The protein coordinates are extracted into ``coordinates`` and then
-the in-memory trajectory is loaded from these coordinates. In
-principle, this could have all be done in one line::
-
-  u2 = mda.Merge(protein).load_new(
-           AnalysisFromFunction(lambda ag: ag.positions.copy(),
-                                protein).run().results['timeseries'],
-           format=MemoryReader)
-
-The new :class:`~MDAnalysis.core.universe.Universe` ``u2`` can be used
-to, for instance, write out a new trajectory or perform fast analysis
-on the sub-system.
-
-
-Classes
-=======
-
-
-.. autoclass:: MemoryReader
-   :members:
-   :inherited-members:
-
-"""
 import logging
 import errno
 import numpy as np
@@ -191,7 +8,6 @@ from . import base
 from .timestep import Timestep
 
 
-# These methods all pass in an existing *view* onto a larger array
 def _replace_positions_array(ts, new):
     """Replace the array of positions
 
@@ -236,18 +52,6 @@ def _replace_dimensions(ts, new):
 
 
 class MemoryReader(base.ProtoReader):
-    """
-    MemoryReader works with trajectories represented as numpy arrays.
-
-    A trajectory reader interface to a numpy array of the coordinates.
-    For compatibility with the timeseries interface, support is provided for
-    specifying the order of columns through the `order` keyword.
-
-    .. versionadded:: 0.16.0
-    .. versionchanged:: 1.0.0
-       Support for the deprecated `format` keyword for
-       :meth:`MemoryReader.timeseries` has now been removed.
-    """
 
     format = "MEMORY"
 
@@ -317,9 +121,6 @@ class MemoryReader(base.ProtoReader):
         self.stored_order = order
         self._kwargs = kwargs
 
-        # See Issue #1685. The block below checks if the coordinate array
-        # passed is of shape (N, 3) and if it is, the coordiante array is
-        # reshaped to (1, N, 3)
         try:
             if coordinate_array.ndim == 2 and coordinate_array.shape[1] == 3:
                 coordinate_array = coordinate_array[np.newaxis, :, :]
@@ -345,7 +146,6 @@ class MemoryReader(base.ProtoReader):
                     f"{type(velocities)}"
                 )
                 raise TypeError(errmsg) from None
-            # if single frame, make into array of 1 frame
             if velocities.ndim == 2:
                 velocities = velocities[np.newaxis, :, :]
             if not velocities.shape == self.coordinate_array.shape:
@@ -401,8 +201,6 @@ class MemoryReader(base.ProtoReader):
                 )
                 raise TypeError(errmsg) from None
             if dimensions.shape == (6,):
-                # single box, tile this to trajectory length
-                # allows modifying the box of some frames
                 dimensions = np.tile(dimensions, (self.n_frames, 1))
             elif dimensions.shape != (self.n_frames, 6):
                 raise ValueError(
@@ -418,11 +216,7 @@ class MemoryReader(base.ProtoReader):
 
     @staticmethod
     def _format_hint(thing):
-        """For internal use: Check if MemoryReader can operate on *thing*
-
-        .. versionadded:: 1.0.0
-        """
-        return isinstance(thing, np.ndarray)
+        pass
 
     @staticmethod
     def parse_n_atoms(filename, order="fac", **kwargs):
@@ -444,7 +238,6 @@ class MemoryReader(base.ProtoReader):
         n_atoms : int
           number of atoms in system
         """
-        # assume filename is a numpy array
         return filename.shape[order.find("a")]
 
     def copy(self):
@@ -473,8 +266,6 @@ class MemoryReader(base.ProtoReader):
 
         for auxname, auxread in self._auxs.items():
             new.add_auxiliary(auxname, auxread.copy())
-        # since transformations are already applied to the whole trajectory
-        # simply copy the property
         new.transformations = self.transformations
 
         return new
@@ -494,7 +285,6 @@ class MemoryReader(base.ProtoReader):
             where the shape is (frame, number of atoms,
             coordinates).
         """
-        # Only make copy if not already in float32 format
         self.coordinate_array = coordinate_array.astype("float32", copy=False)
         self.stored_format = order
 
@@ -601,9 +391,6 @@ class MemoryReader(base.ProtoReader):
             + [slice(None)] * (2 - f_index)
         )
 
-        # Return a view if either:
-        #   1) atomgroup is None
-        #   2) atomgroup corresponds to the selection of all atoms.
         array = array[tuple(basic_slice)]
         if atomgroup is None or atomgroup is atomgroup.universe.atoms:
             return array
@@ -612,7 +399,6 @@ class MemoryReader(base.ProtoReader):
                 raise ValueError(
                     "Timeseries requires at least one atom " "to analyze"
                 )
-            # If selection is specified, return a copy
             return array.take(asel.indices, a_index)
 
     def _read_next_timestep(self, ts=None):
@@ -643,7 +429,6 @@ class MemoryReader(base.ProtoReader):
 
     def _read_frame(self, i):
         """read frame i"""
-        # Frame number is incremented to zero by _read_next_timestep()
         self.ts.frame = i - 1
         return self._read_next_timestep()
 
@@ -682,10 +467,6 @@ class MemoryReader(base.ProtoReader):
         --------
         :mod:`MDAnalysis.transformations`
         """
-        # Overrides :meth:`~MDAnalysis.coordinates.base.ProtoReader.add_transformations`
-        # to avoid unintended behaviour where the coordinates of each frame are transformed
-        # multiple times when iterating over the trajectory.
-        # In this method, the trajectory is modified all at once and once only.
 
         super(MemoryReader, self).add_transformations(*transformations)
         for i, ts in enumerate(self):
@@ -694,7 +475,5 @@ class MemoryReader(base.ProtoReader):
 
     def _apply_transformations(self, ts):
         """Applies the transformations to the timestep."""
-        # Overrides :meth:`~MDAnalysis.coordinates.base.ProtoReader.add_transformations`
-        # to avoid applying the same transformations multiple times on each frame
 
         return ts

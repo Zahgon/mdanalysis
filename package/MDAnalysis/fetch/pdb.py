@@ -1,47 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-PDB Fetchers --- :mod:`MDAnalysis.fetch.pdb`
-============================================
-
-This suite of functions download structure files from the Research Collaboratory for
-Structural Bioinformatics (RCSB) `Protein Data Batabank`_ (PDB).
-
-.. _Protein Data Batabank: https://www.rcsb.org/
-
-Variables
----------
-
-.. autodata:: DEFAULT_CACHE_NAME_DOWNLOADER
-
-
-Functions
----------
-
-.. autofunction:: from_PDB
-
-"""
 from pathlib import Path
 
 try:
@@ -51,13 +8,8 @@ except ImportError:
 else:
     HAS_POOCH = True
 
-#: Name of the :mod:`pooch` cache directory ``pooch.os_cache(DEFAULT_CACHE_NAME_DOWNLOADER)``;
-#: see :func:`pooch.os_cache` for further details.
-#:
-#: .. versionadded:: 2.11.0
 DEFAULT_CACHE_NAME_DOWNLOADER = "MDAnalysis_pdbs"
 
-# These file formats are here https://www.rcsb.org/docs/programmatic-access/file-download-services#pdb-entry-files"
 SUPPORTED_FILE_FORMATS_DOWNLOADER = (
     "cif",
     "cif.gz",
@@ -180,8 +132,6 @@ def from_PDB(
     if cache_path is None:
         cache_path = pooch.os_cache(DEFAULT_CACHE_NAME_DOWNLOADER)
 
-    # Have to do this dictionary approach instead of using pooch.retrieve in order
-    # to prevent the hardcoded known_hash warning from showing up.
     registry_dictionary = {
         f"{pdb_id}.{file_format}": None for pdb_id in _pdb_ids
     }

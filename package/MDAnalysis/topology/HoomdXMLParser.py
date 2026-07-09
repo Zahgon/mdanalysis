@@ -1,51 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-HOOMD XML topology parser
-=========================
-
-.. versionadded:: 0.11.0
-
-The :class:`HoomdXMLParser` generates a topology from files for the HOOMD_ code.
-
-Read a list of atoms from a `HOOMD XML`_ file to build a basic topology.
-Masses and charges are set to zero if not present in the XML file.
-Hoomd XML does not identify molecules or residues, so placeholder values
-are used for residue numbers.
-Bonds and angles are read if present.
-
-.. _HOOMD: http://codeblue.umich.edu/hoomd-blue/index.html
-.. _HOOMD XML: http://codeblue.umich.edu/hoomd-blue/doc/page_xml_file_format.html
-
-Classes
--------
-
-.. autoclass:: HoomdXMLParser
-   :members:
-   :inherited-members:
-
-"""
 import xml.etree.ElementTree as ET
 import numpy as np
 
@@ -69,18 +22,6 @@ from ..core.topologyattrs import (
 
 
 class HoomdXMLParser(TopologyReaderBase):
-    """Parses a Hoomd XML file to create a Topology
-
-    Reads the following Attributes:
-     - Atomtypes
-     - Bonds
-     - Angles
-     - Dihedrals
-     - Impropers
-     - Radii
-     - Masses
-
-    """
 
     format = "XML"
 

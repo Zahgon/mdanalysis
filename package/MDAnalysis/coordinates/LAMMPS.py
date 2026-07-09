@@ -1,141 +1,5 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-"""LAMMPS DCD trajectory and DATA I/O  --- :mod:`MDAnalysis.coordinates.LAMMPS`
-===============================================================================
-
-Classes to read and write LAMMPS_ DCD binary trajectories, LAMMPS DATA files
-and LAMMPS dump files.  Trajectories can be read regardless of
-system-endianness as this is auto-detected.
-
-LAMMPS can `write DCD`_ trajectories but unlike a `CHARMM trajectory`_
-(which is often called a DCD even though CHARMM itself calls them
-"trj") the time unit is not fixed to be the AKMA_ time unit (20 AKMA
-is 0.978 picoseconds or 1 AKMA = 4.888821e-14 s) but can depend on
-settings in LAMMPS. The most common case for biomolecular simulations
-appears to be that the time step is recorded in femtoseconds (command
-`units real`_ in the input file) and lengths in ångströms. Other cases
-are unit-less Lennard-Jones time units.
-
-This presents a problem for MDAnalysis because it cannot autodetect
-the unit from the file. By default we are assuming that the unit for
-length is the ångström and for the time is the femtosecond. If this is
-not true then the user *should supply the appropriate units* in the
-keywords *timeunit* and/or *lengthunit* to :class:`DCDWriter` and
-:class:`~MDAnalysis.core.universe.Universe` (which then calls
-:class:`DCDReader`).
-
-Data file formats
------------------
-
-By default either the `atomic` or `full` atom styles are expected,
-however this can be customised, see :ref:`atom_style_kwarg`.
-
-Dump files
-----------
-
-The DumpReader expects ascii dump files written with the default
-`LAMMPS dump format`_ of 'atom'
-
-
-Example: Loading a LAMMPS simulation
-------------------------------------
-
-To load a LAMMPS simulation from a LAMMPS data file (using the
-:class:`~MDAnalysis.topology.LAMMPSParser.DATAParser`) together with a
-LAMMPS DCD with "*real*" provide the keyword *format="LAMMPS*"::
-
-    >>> import MDAnalysis
-    >>> from MDAnalysis.tests.datafiles import LAMMPSdata2, LAMMPSdcd2
-    >>> u = MDAnalysis.Universe(LAMMPSdata2, LAMMPSdcd2, format="LAMMPS")
-
-If the trajectory uses *units nano* then use
-
-    >>> import MDAnalysis
-    >>> from MDAnalysis.tests.datafiles import LAMMPSdata2, LAMMPSdcd2
-    >>> u = MDAnalysis.Universe(LAMMPSdata2, LAMMPSdcd2, format="LAMMPS",
-    ...                          lengthunit="nm", timeunit="ns")
-
-To scan through a trajectory to find a desirable frame and write to a LAMMPS
-data file,
-
-   >>> import MDAnalysis
-   >>> from MDAnalysis.tests.datafiles import LAMMPSdata2, LAMMPSdcd2
-   >>> u = MDAnalysis.Universe(LAMMPSdata2, LAMMPSdcd2, format="LAMMPS",
-   ...                          lengthunit="nm", timeunit="ns")
-   >>> take_this_frame = False
-   >>> for ts in u.trajectory:
-   ...     # analyze frame
-   ...     if ts.frame == 4:
-   ...         take_this_frame = True
-   ...     if take_this_frame == True:
-   ...         with MDAnalysis.Writer('frame.data') as W:
-   ...             W.write(u.atoms)
-   ...         break
-
-Note
-----
-Lennard-Jones units are not implemented. See :mod:`MDAnalysis.units`
-for other recognized values and the documentation for the LAMMPS
-`units command`_.
-
-See Also
---------
-
-   For further discussion follow the reports for `Issue 84`_ and `Issue 64`_.
-
-.. _LAMMPS: https://www.lammps.org/
-.. _write DCD: https://docs.lammps.org/dump.html
-.. _CHARMM trajectory:
-   http://www.charmm.org/documentation/c36b1/dynamc.html#%20Trajectory
-.. _AKMA: http://www.charmm.org/documentation/c36b1/usage.html#%20AKMA
-.. _units real: https://docs.lammps.org/units.html
-.. _units command: https://docs.lammps.org/units.html
-.. _`Issue 64`: https://github.com/MDAnalysis/mdanalysis/issues/64
-.. _`Issue 84`: https://github.com/MDAnalysis/mdanalysis/issues/84
-.. _`LAMMPS dump format`: https://docs.lammps.org/dump.html
-
-Classes
--------
-
-.. autoclass:: DCDReader
-   :members:
-   :inherited-members:
-.. autoclass:: DCDWriter
-   :members:
-   :inherited-members:
-.. autoclass:: DATAReader
-   :members:
-   :inherited-members:
-.. autoclass:: DATAWriter
-   :members:
-   :inherited-members:
-.. autoclass:: DumpReader
-   :members:
-   :inherited-members:
-
-"""
 import os
 import numpy as np
 
@@ -158,13 +22,6 @@ btype_sections = {
 
 
 class DCDWriter(DCD.DCDWriter):
-    """Write a LAMMPS_ DCD trajectory.
-
-    The units can be set from the constructor with the keyword
-    arguments *timeunit* and *lengthunit*. The defaults are "fs" and
-    "Angstrom". See :mod:`MDAnalysis.units` for other recognized
-    values.
-    """
 
     format = "LAMMPS"
     multiframe = True
@@ -191,15 +48,6 @@ class DCDWriter(DCD.DCDWriter):
 
 
 class DCDReader(DCD.DCDReader):
-    """Read a LAMMPS_ DCD trajectory.
-
-    The units can be set from the constructor with the keyword
-    arguments *timeunit* and *lengthunit*. The defaults are "fs" and
-    "Angstrom", corresponding to LAMMPS `units style`_ "**real**". See
-    :mod:`MDAnalysis.units` for other recognized values.
-
-    .. _units style: https://docs.lammps.org/units.html
-    """
 
     format = "LAMMPS"
     flavor = "LAMMPS"
@@ -225,12 +73,6 @@ class DCDReader(DCD.DCDReader):
 
 
 class DATAReader(base.SingleFrameReaderBase):
-    """Reads a single frame of coordinate information from a LAMMPS DATA file.
-
-    .. versionadded:: 0.9.0
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based
-    """
 
     format = "DATA"
     units = {"time": None, "length": "Angstrom", "velocity": "Angstrom/fs"}
@@ -261,33 +103,6 @@ class DATAReader(base.SingleFrameReaderBase):
 
 
 class DATAWriter(base.WriterBase):
-    """Write out the current time step as a LAMMPS DATA file.
-
-    This writer supports the sections Atoms, Masses, Velocities, Bonds,
-    Angles, Dihedrals, and Impropers. This writer will write the header
-    and these sections (if applicable). Atoms section is written in the
-    "full" sub-style if charges are available or "molecular" sub-style
-    if they are not. Molecule id is set to 0 for all atoms.
-
-    Note
-    ----
-    This writer assumes "conventional" or "real" LAMMPS units where length
-    is measured in Angstroms and velocity is measured in Angstroms per
-    femtosecond. To write in different units, specify `lengthunit`
-
-    If atom types are not already positive integers, the user must set them
-    to be positive integers, because the writer will not automatically
-    assign new types.
-
-    To preserve numerical atom types when writing a selection, the Masses
-    section will have entries for each atom type up to the maximum atom type.
-    If the universe does not contain atoms of some type in
-    {1, ... max(atom_types)}, then the mass for that type will be set to 1.
-
-    In order to write bonds, each selected bond type must be explicitly set to
-    an integer >= 1.
-
-    """
 
     format = "DATA"
 
@@ -374,7 +189,6 @@ class DATAWriter(base.WriterBase):
         mass_dict = {}
         max_type = max(atoms.types.astype(np.int32))
         for atype in range(1, max_type + 1):
-            # search entire universe for mass info, not just writing selection
             masses = set(
                 atoms.universe.atoms.select_atoms(
                     "type {:d}".format(atype)
@@ -464,10 +278,8 @@ class DATAWriter(base.WriterBase):
         else:
             frame = u.trajectory.ts.frame
 
-        # make sure to use atoms (Issue 46)
         atoms = selection.atoms
 
-        # check that types can be converted to ints if they aren't ints already
         try:
             atoms.types.astype(np.int32)
         except ValueError:
@@ -532,101 +344,6 @@ class DATAWriter(base.WriterBase):
 
 
 class DumpReader(base.ReaderBase):
-    """Reads the default `LAMMPS dump format
-    <https://docs.lammps.org/dump.html>`__
-
-    Supports coordinates in the LAMMPS "unscaled" (x,y,z), "scaled" (xs,ys,zs),
-    "unwrapped" (xu,yu,zu) and "scaled_unwrapped" (xsu,ysu,zsu) coordinate
-    conventions (see https://docs.lammps.org/dump.html for more details).
-    If `lammps_coordinate_convention='auto'` (default),
-    one will be guessed. Guessing checks whether the coordinates fit each
-    convention in the order "unscaled", "scaled", "unwrapped",
-    "scaled_unwrapped" and whichever set of coordinates is detected first will
-    be used. If coordinates are given in the scaled coordinate convention
-    (xs,ys,zs) or scaled unwrapped coordinate convention (xsu,ysu,zsu) they
-    will automatically be converted from their scaled/fractional representation
-    to their real values.
-
-    Supports both orthogonal and triclinic simulation box dimensions (for more
-    details see https://docs.lammps.org/Howto_triclinic.html). In either case,
-    MDAnalysis will always use ``(*A*, *B*, *C*, *alpha*, *beta*, *gamma*)``
-    to represent the unit cell. Lengths *A*, *B*, *C* are in the MDAnalysis
-    length unit (Å), and angles are in degrees.
-
-    By using the keyword `additional_columns`, you can specify arbitrary data
-    to be read. The keyword expects a list of the names of the columns or
-    `True` to read all additional columns. The results are saved to
-    :attr:`Timestep.data`. For example, if your LAMMPS dump looks like this
-
-    .. code-block::
-
-        ITEM: ATOMS id x y z q l
-        1 2.84 8.17 -25 0.00258855 1.1
-        2 7.1 8.17 -25 6.91952e-05 1.2
-
-    Then you may parse the additional columns `q` and `l` via:
-
-    .. code-block:: python
-
-        u = mda.Universe('structure.data', 'traj.lammpsdump',
-                         additional_columns=['q', 'l'])
-
-    The additional data is then available for each time step via:
-
-    .. code-block:: python
-
-        for ts in u.trajectory:
-            charges = ts.data['q'] # Access additional data, sorted by the id
-            ls = ts.data['l']
-        ...
-
-    Parameters
-    ----------
-    filename : str
-        Filename of LAMMPS dump file
-    lammps_coordinate_convention : str (optional) default="auto"
-        Convention used in coordinates, can be one of the following according
-        to the `LAMMPS documentation <https://docs.lammps.org/dump.html>`__:
-
-         - "auto" - Detect coordinate type from file column header. If auto
-           detection is used, the guessing checks whether the coordinates
-           fit each convention in the order "unscaled", "scaled", "unwrapped",
-           "scaled_unwrapped" and whichever set of coordinates is detected
-           first will be used.
-         - "scaled" - Coordinates wrapped in box and scaled by box length (see
-            note below), i.e., xs, ys, zs
-         - "scaled_unwrapped" - Coordinates unwrapped and scaled by box length,
-           (see note below) i.e., xsu, ysu, zsu
-         - "unscaled" - Coordinates wrapped in box, i.e., x, y, z
-         - "unwrapped" - Coordinates unwrapped, i.e., xu, yu, zu
-
-        If coordinates are given in the scaled coordinate convention (xs,ys,zs)
-        or scaled unwrapped coordinate convention (xsu,ysu,zsu) they will
-        automatically be converted from their scaled/fractional representation
-        to their real values.
-    unwrap_images : bool (optional) default=False
-        If `True` and the dump file contains image flags, the coordinates
-        will be unwrapped. See `read_data
-        <https://docs.lammps.org/read_data.html>`__  in the lammps
-        documentation for more information.
-    **kwargs
-       Other keyword arguments used in
-       :class:`~MDAnalysis.coordinates.base.ReaderBase`
-
-
-    .. versionchanged:: 2.8.0
-       Reading of arbitrary, additional columns is now supported.
-       (Issue `#3504 <https://github.com/MDAnalysis/mdanalysis/issues/3504>`__)
-    .. versionchanged:: 2.4.0
-       Now imports velocities and forces, translates the box to the origin,
-       and optionally unwraps trajectories with image flags upon loading.
-    .. versionchanged:: 2.2.0
-       Triclinic simulation boxes are supported.
-       (Issue `#3383 <https://github.com/MDAnalysis/mdanalysis/issues/3383>`__)
-    .. versionchanged:: 2.0.0
-       Now parses coordinates in multiple lammps conventions (x,xs,xu,xsu)
-    .. versionadded:: 0.19.0
-    """
 
     format = "LAMMPSDUMP"
     _conventions = [
@@ -699,32 +416,7 @@ class DumpReader(base.ReaderBase):
         self.ts = self._Timestep(self.n_atoms, **self._ts_kwargs)
         self.ts.frame = -1
 
-    @property
-    @cached("n_atoms")
-    def n_atoms(self):
-        with util.anyopen(self.filename) as f:
-            f.readline()
-            f.readline()
-            f.readline()
-            n_atoms = int(f.readline())
-        return n_atoms
 
-    @property
-    @cached("n_frames")
-    def n_frames(self):
-        # 2(timestep) + 2(natoms info) + 4(box info) + 1(atom header) + n_atoms
-        lines_per_frame = self.n_atoms + 9
-        offsets = []
-        counter = 0
-        with util.anyopen(self.filename) as f:
-            line = True
-            while line:
-                if not counter % lines_per_frame:
-                    offsets.append(f.tell())
-                line = f.readline()
-                counter += 1
-        self._offsets = offsets[:-1]  # last is EOF
-        return len(self._offsets)
 
     def close(self):
         if hasattr(self, "_file"):
@@ -762,8 +454,6 @@ class DumpReader(base.ReaderBase):
             ylo_bound, yhi_bound, xz = map(float, f.readline().split())
             zlo, zhi, yz = map(float, f.readline().split())
 
-            # converts orthogonal bounding box to the conventional format,
-            # see https://docs.lammps.org/Howto_triclinic.html
             xlo = xlo_bound - min(0.0, xy, xz, xy + xz)
             xhi = xhi_bound - max(0.0, xy, xz, xy + xz)
             ylo = ylo_bound - min(0.0, yz)
@@ -816,13 +506,8 @@ class DumpReader(base.ReaderBase):
             ts.has_forces = True
             force_cols = [attr_to_col_ix[x] for x in ["fx", "fy", "fz"]]
 
-        # this should only trigger on first read of "ATOM" card, after which it
-        # is fixed to the guessed value. Auto proceeds unscaled -> scaled
-        # -> unwrapped -> scaled_unwrapped
         if self.lammps_coordinate_convention == "auto":
             try:
-                # this will automatically select in order of priority
-                # unscaled, scaled, unwrapped, scaled_unwrapped
                 self.lammps_coordinate_convention = list(convention_to_col_ix)[
                     0
                 ]
@@ -840,11 +525,7 @@ class DumpReader(base.ReaderBase):
 
         ids = "id" in attr_to_col_ix
 
-        # Create the data arrays for additional attributes which will be saved
-        # under ts.data
         if self._additional_columns is True:
-            # Parse every column that is not already parsed
-            # elsewhere (total \ parsable)
             additional_keys = set(attrs).difference(self._parsable_columns)
         elif self._additional_columns:
             if not all([key in attrs for key in self._additional_columns]):
@@ -860,7 +541,6 @@ class DumpReader(base.ReaderBase):
         for key in additional_keys:
             ts.data[key] = np.empty(self.n_atoms)
 
-        # Parse all the atoms
         for i in range(self.n_atoms):
             fields = f.readline().split()
             if ids:
@@ -882,7 +562,6 @@ class DumpReader(base.ReaderBase):
             if self._has_forces:
                 ts.forces[i] = [fields[dim] for dim in force_cols]
 
-            # Collect additional cols
             for attribute_key in additional_keys:
                 ts.data[attribute_key][i] = fields[
                     attr_to_col_ix[attribute_key]
@@ -895,16 +574,13 @@ class DumpReader(base.ReaderBase):
         if self._has_forces:
             ts.forces = ts.forces[order]
 
-        # Also need to sort the additional keys
         for attribute_key in additional_keys:
             ts.data[attribute_key] = ts.data[attribute_key][order]
 
         if self.lammps_coordinate_convention.startswith("scaled"):
-            # if coordinates are given in scaled format, undo that
             ts.positions = distances.transform_StoR(
                 ts.positions, ts.dimensions
             )
-        # Transform to origin after transformation of scaled variables
         ts.positions -= np.array([xlo, ylo, zlo])[None, :]
 
         return ts

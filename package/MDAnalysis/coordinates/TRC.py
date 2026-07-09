@@ -1,69 +1,5 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-"""GROMOS11 trajectory reader --- :mod:`MDAnalysis.coordinates.TRC`
-====================================================================
-
-Reads coordinates, timesteps and box-sizes from GROMOS11 TRC trajectories.
-
-To load the trajectory into :class:`~MDAnalysis.core.universe.Universe`,
-you need to provide topology information using a topology file such as
-a PDB::
-
-    import MDAnalysis as mda
-    u = mda.Universe("topology.pdb", ["md_1.trc.gz","md_2.trc.gz"],
-    continuous=True)
-
-.. Note::
-   The GROMOS trajectory format organizes its data in blocks. A block starts
-   with a blockname in capital letters (example: POSITIONRED) and ends with
-   a line containing only ''END''. Only the TITLE-block at the beginning of
-   each file is mandatory, others blocks can be chosen depending on the task.
-
-   The trajectory format as well as all permitted blocks and their data are
-   documented in the GROMOS Manual Vol. 4, chapter 2 and 4.
-   The manual can be downloaded here:
-   https://gromos.net/gromos11_pdf_manuals/vol4.pdf
-
-This reader is designed to read the blocks "TIMESTEP", "POSITIONRED" and
-"GENBOX" from the trajectory which covers the standard trajectories of most
-simulations . If a trajectory includes other blocks, a warning is served
-and the blocks are ignored.
-
-.. Note::
-   MDAnalysis requires the blocks to be in the same order for each frame
-   and ignores non-supported blocks.
-
-
-
-Classes
--------
-
-.. autoclass:: TRCReader
-   :members:
-
-"""
 
 import pathlib
 import errno
@@ -81,7 +17,6 @@ logger = logging.getLogger("MDAnalysis.coordinates.GROMOS11")
 
 
 class TRCReader(base.ReaderBase):
-    """Coordinate reader for the GROMOS11 format"""
 
     format = "TRC"
     units = {"time": "ps", "length": "nm"}
@@ -124,8 +59,6 @@ class TRCReader(base.ReaderBase):
     def __init__(self, filename, convert_units=True, **kwargs):
         super(TRCReader, self).__init__(filename, **kwargs)
 
-        # GROMOS11 trajectories are usually either *.trc or *.trc.gz.
-        # (trj suffix can come up when trajectory obtained from clustering)
         ext = pathlib.Path(self.filename).suffix
         if (ext[1:] == "trc") or (ext[1:] == "trj"):
             self.compressed = None
@@ -135,7 +68,6 @@ class TRCReader(base.ReaderBase):
         self.trcfile = util.anyopen(self.filename)
         self.convert_units = convert_units
 
-        # Read and calculate some information about the trajectory
         self.traj_properties = self._read_traj_properties()
 
         self._cache = {}
@@ -149,14 +81,12 @@ class TRCReader(base.ReaderBase):
     @property
     @cached("n_atoms")
     def n_atoms(self):
-        """The number of atoms in one frame."""
-        return self.traj_properties["n_atoms"]
+        pass
 
     @property
     @cached("n_frames")
     def n_frames(self):
-        """The number of frames in the trajectory."""
-        return self.traj_properties["n_frames"]
+        pass
 
     def _frame_to_ts(self, frameDat, ts):
         """Convert a frame to a :class:`TimeStep`"""
@@ -169,7 +99,6 @@ class TRCReader(base.ReaderBase):
         ts.dimensions = frameDat["dimensions"]
         ts.positions = frameDat["positions"]
 
-        # Convert the units
         if self.convert_units:
             if ts.has_positions:
                 self.convert_pos_from_native(ts.positions)
@@ -188,9 +117,6 @@ class TRCReader(base.ReaderBase):
 
         traj_properties = {}
 
-        #
-        # Check which of the supported blocks comes first in the trajectory
-        #
         first_block = None
         with util.anyopen(self.filename) as f:
             for line in iter(f.readline, ""):
@@ -198,14 +124,9 @@ class TRCReader(base.ReaderBase):
                 if stripped_line in TRCReader.SUPPORTED_BLOCKS and (
                     stripped_line != "TITLE"
                 ):
-                    # Save the name of the first non-title block
-                    # in the trajectory file
                     first_block = stripped_line
                     break
 
-        #
-        # Calculate meta-data of the trajectory
-        #
         n_atoms = 0
         frame_counter = 0
         block_size = {}
@@ -218,29 +139,17 @@ class TRCReader(base.ReaderBase):
         with util.anyopen(self.filename) as f:
             for line in iter(f.readline, ""):
                 stripped_line = line.strip()
-                #
-                # First block of frame
-                #
                 if first_block == stripped_line:
                     l_blockstart_offset.append(f.tell() - len(line))
                     frame_counter += 1
 
-                #
-                # Timestep-block
-                #
                 if "TIMESTEP" == stripped_line:
                     l_timestep_timevalues.append(
                         float(f.readline().split()[1])
                     )
                     while stripped_line != "END":
                         stripped_line = f.readline().strip()
-                #
-                # Coordinates-block
-                #
                 if "POSITIONRED" == stripped_line:
-                    # Only count the number of atoms in the first block
-                    # Also stores the size of the POSITIONRED block which
-                    # should be consistent in most cases.
                     if n_atoms == 0:
                         start = f.tell() - len(line)
                         while stripped_line != "END":
@@ -256,25 +165,12 @@ class TRCReader(base.ReaderBase):
                             stripped_line = f.readline().strip()
 
                     else:
-                        # While it is allowed for trailing whitespace to exist
-                        # in the trajectories, none of the GROMOS trajectory
-                        # writers do actually produce trailing whitespace.
-                        # By default we try to assume a consistent size of the
-                        # POSITIONRED block. We then try to skip reading subsequent
-                        # occurences of this block.
-                        # If we end up somewhere unexpected, we will throw
-                        # a warning and fall back to iterating over the file.
 
-                        # instead of looping over the file, looking for an END
-                        # we can seek to where the end of the block should be.
                         current_pos = f.tell() - len(line)
                         f.seek(
                             f.tell() - len(line) + block_size["POSITIONRED"]
                         )
 
-                        # Check if we are at the correct position
-                        # If not, set inconsistent_size to true and seek back
-                        # to where we were before
                         if f.readline().strip() != "END":
                             inconsistent_size = True
                             warnmsg = f"Inconsistent POSITIONRED block size in file {f.name}. Falling back to slow reader."
@@ -315,7 +211,6 @@ class TRCReader(base.ReaderBase):
         frameDat["dimensions"] = None
         self.periodic = False
 
-        # Read the trajectory
         f = self.trcfile
         for line in iter(f.readline, ""):
             stripped_line = line.strip()
@@ -372,7 +267,6 @@ class TRCReader(base.ReaderBase):
                     ]
                     self.periodic = True
 
-                    # gb_line3
                     if (
                         sum(abs(float(v)) for v in f.readline().split())
                         > 1e-10
@@ -383,7 +277,6 @@ class TRCReader(base.ReaderBase):
                         logger.error(errormsg)
                         raise ValueError(errormsg)
 
-                    # gb_line4
                     if (
                         sum(abs(float(v)) for v in f.readline().split())
                         > 1e-10
@@ -414,7 +307,6 @@ class TRCReader(base.ReaderBase):
         """read frame i"""
         self._frame = i - 1
 
-        # Move position in file just (-2 byte) before the start of the block
         self.trcfile.seek(
             self.traj_properties["l_blockstart_offset"][i] - 2, 0
         )
@@ -444,13 +336,10 @@ class TRCReader(base.ReaderBase):
             logger.error(errormsg)
             raise IOError(errormsg)
 
-        # Reload trajectory file
         self.trcfile = util.anyopen(self.filename)
 
-        # Reset ts
         self.ts = self._Timestep(self.n_atoms, **self._ts_kwargs)
 
-        # Set _frame to -1, so next timestep is zero
         self._frame = -1
 
         return self.trcfile

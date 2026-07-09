@@ -1,122 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-Generation and Analysis of X3DNA helicoidal parameter profiles --- :mod:`MDAnalysis.analysis.legacy.x3dna`
-==========================================================================================================
-
-:Author: Elizabeth Denning
-:Year: 2013-2014
-:Copyright: Lesser GNU Public License v2.1+
-
-.. versionadded:: 0.8
-.. versionchanged:: 0.16.0
-   This module is difficult to test due to restrictions on the X3DNA_ code. It
-   is therefore considered unmaintained and legacy code. It was moved to the
-   :mod:`MDAnalysis.analysis.legacy` package (see `issue 906`_)
-
-.. _`issue 906`: https://github.com/MDAnalysis/mdanalysis/issues/906
-
-With the help of this module, X3DNA_ can be run on frames in a trajectory. Data
-can be combined and analyzed. X3DNA_ :footcite:p:`Lu2003,Lu2008` must be installed
-separately.
-
-
-.. rubric:: References
-
-.. footbibliography::
-
-.. _X3DNA: http://x3dna.org/
-
-
-Example applications
---------------------
-
-Single structure
-~~~~~~~~~~~~~~~~
-
-B-DNA structure::
-
-   from MDAnalysis.analysis.x3dna import X3DNA, X3DNAtraj
-   from MDAnalysis.tests.datafiles import PDB_X3DNA
-
-   # set path to your x3dna binary in bashrc file
-   H = X3DNA(PDB_X3DNA, executable="x3dna_ensemble analyze -b 355d.bps -p pdbfile")
-   H.run()
-   H.collect()
-   H.plot()
-
-
-Trajectory
-~~~~~~~~~~
-
-Analyzing a trajectory::
-
-  u = MDAnalysis.Universe(psf, trajectory)
-  H = X3DNAtraj(u, ...)
-  H.run()
-  H.plot()
-  H.save()
-
-The profiles are available as the attribute :attr:`X3DNAtraj.profiles`
-(``H.profiles`` in the example) and are indexed by frame number but
-can also be indexed by an arbitrary order parameter as shown in the
-next example.
-
-
-
-Analysis classes
-----------------
-
-.. autoclass:: X3DNA
-   :members:
-   :inherited-members:
-
-   .. attribute:: profiles
-
-      ``x3dna_ensemble analyze -b 355d.bps -p pdbfile attribute``:
-      After running :meth:`X3DNA.collect`, this dict contains all the
-      X3DNA profiles, indexed by the frame number. If only a single
-      frame was analyzed then this will be ``X3DNA.profiles[0]``. Note
-      that the order is random; one needs to sort the keys first.
-
-.. autoclass:: X3DNAtraj
-   :members:
-   :inherited-members:
-
-   .. attribute:: profiles
-
-      After running :meth:`X3DNA.collect`, this dict contains all the
-      X3DNA profiles, indexed by the frame number.
-
-
-
-Utilities
----------
-
-.. autoexception:: ApplicationError
-
-"""
 import errno
 import glob
 import logging
@@ -147,264 +29,16 @@ logger = logging.getLogger("MDAnalysis.analysis.x3dna")
     ),
 )
 def mean_std_from_x3dnaPickle(profile):
-    """Get mean and standard deviation of helicoidal parameters from a saved `profile`.
-
-    The `profile` should have been saved with :meth:`BaseX3DNA.save`. Then
-    load it with ::
-
-      profile = cPickle.load(open("x3dna.pickle"))
-      h_mean, h_std = mean_std_from_x3dnaPickle(profile)
-
-    Arguments
-    ---------
-    profile : dict
-        A :attr:`X3DNA.profiles` dict with results from the
-        :class:`X3DNA` analysis.
-
-    Returns
-    -------
-    (list, list)
-        The tuple contains two lists with the means and the standard deviations
-        for the helicoidal parameters. The order for both lists is ``[shear,
-        stretch, stagger, buckle, propeller, opening, shift, slide, rise, tilt,
-        roll, twist]``.
-
-    .. deprecated:: 2.7.0
-        X3DNA will be removed in 3.0.0.
-    """
-    warnings.warn(
-        "X3DNA module is deprecated and will be removed in MDAnalysis 3.0, see #3788",
-        category=DeprecationWarning,
-    )
-    if profile.x3dna_param is False:
-        # fmt: off
-        bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
-            bp_twist = [], [], [], [], [], [], [], [], [], [], [], []
-        # fmt: on
-        for i in range(len(profile)):
-            bp_shear.append(profile.values()[i].Shear)
-            bp_stretch.append(profile.values()[i].Stretch)
-            bp_stagger.append(profile.values()[i].Stagger)
-            bp_buckle.append(profile.values()[i].Buckle)
-            bp_prop.append(profile.values()[i].Propeller)
-            bp_open.append(profile.values()[i].Opening)
-            bp_rise.append(profile.values()[i].Rise)
-            bp_shift.append(profile.values()[i].Shift)
-            bp_slide.append(profile.values()[i].Slide)
-            bp_tilt.append(profile.values()[i].Tilt)
-            bp_roll.append(profile.values()[i].Roll)
-            bp_twist.append(profile.values()[i].Twist)
-        # fmt: off
-        bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
-            bp_twist = np.array(bp_shear), np.array(bp_stretch), np.array(bp_stagger), np.array(bp_rise),\
-            np.array(bp_shift), np.array(bp_slide), np.array(bp_buckle), np.array(bp_prop), \
-            np.array(bp_open), np.array(bp_tilt), np.array(bp_roll), np.array(bp_twist)
-        # fmt: on
-        na_avg, na_std = [], []
-        for j in range(len(bp_shear[0])):
-            na_avg.append(
-                [
-                    np.mean(bp_shear[:, j]),
-                    np.mean(bp_stretch[:, j]),
-                    np.mean(bp_stagger[:, j]),
-                    np.mean(bp_buckle[:, j]),
-                    np.mean(bp_prop[:, j]),
-                    np.mean(bp_open[:, j]),
-                    np.mean(bp_shift[:, j]),
-                    np.mean(bp_slide[:, j]),
-                    np.mean(bp_rise[:, j]),
-                    np.mean(bp_tilt[:, j]),
-                    np.mean(bp_roll[:, j]),
-                    np.mean(bp_twist[:, j]),
-                ]
-            )
-            na_std.append(
-                [
-                    np.std(bp_shear[:, j]),
-                    np.std(bp_stretch[:, j]),
-                    np.std(bp_stagger[:, j]),
-                    np.std(bp_buckle[:, j]),
-                    np.std(bp_prop[:, j]),
-                    np.std(bp_open[:, j]),
-                    np.std(bp_shift[:, j]),
-                    np.std(bp_slide[:, j]),
-                    np.std(bp_rise[:, j]),
-                    np.std(bp_tilt[:, j]),
-                    np.std(bp_roll[:, j]),
-                    np.std(bp_twist[:, j]),
-                ]
-            )
-    else:
-        # fmt: off
-        bp_rise, bp_shift, bp_slide, bp_tilt, bp_roll, bp_twist = [], [], [], [], [], [], [], [], [], [], [], []
-        # fmt: on
-        for i in range(len(profile)):
-            # print i
-            bp_rise.append(profile.values()[i].Rise)
-            bp_shift.append(profile.values()[i].Shift)
-            bp_slide.append(profile.values()[i].Slide)
-            bp_tilt.append(profile.values()[i].Tilt)
-            bp_roll.append(profile.values()[i].Roll)
-            bp_twist.append(profile.values()[i].Twist)
-        bp_rise, bp_shift, bp_slide, bp_tilt, bp_roll, bp_twist = (
-            np.array(bp_shear),
-            np.array(bp_stretch),
-            np.array(bp_stagger),
-            np.array(bp_rise),
-            np.array(bp_shift),
-            np.array(bp_slide),
-            np.array(bp_buckle),
-            np.array(bp_prop),
-            np.array(bp_open),
-            np.array(bp_tilt),
-            np.array(bp_roll),
-            np.array(bp_twist),
-        )
-        na_avg, na_std = [], []
-        for j in range(len(bp_shift[0])):
-            na_avg.append(
-                [
-                    np.mean(bp_shift[:, j]),
-                    np.mean(bp_slide[:, j]),
-                    np.mean(bp_rise[:, j]),
-                    np.mean(bp_tilt[:, j]),
-                    np.mean(bp_roll[:, j]),
-                    np.mean(bp_twist[:, j]),
-                ]
-            )
-            na_std.append(
-                [
-                    np.std(bp_shift[:, j]),
-                    np.std(bp_slide[:, j]),
-                    np.std(bp_rise[:, j]),
-                    np.std(bp_tilt[:, j]),
-                    np.std(bp_roll[:, j]),
-                    np.std(bp_twist[:, j]),
-                ]
-            )
-
-    na_avg, na_std = np.array(na_avg), np.array(na_std)
-    return na_avg, na_std
+    pass
 
 
 class BaseX3DNA(object):
-    """Baseclass for X3DNA_ analysis, providing plotting and utility functions.
-
-    When methods return helicoidal basepair parameter as lists, then the order
-    is always
-
-    ====== ==============
-    index  parameter
-    ====== ==============
-     0     shear
-     1     stretch
-     2     stagger
-     3     buckle
-     4     propeller
-     5     opening
-     6     shift
-     7     slide
-     8     rise
-     9     tilt
-    10     roll
-    11     twist
-    ====== ==============
-
-    for each nucleic acid pair.
-
-    .. deprecated:: 2.7.0
-        X3DNA will be removed in 3.0.0.
-
-    .. _X3DNA: http://x3dna.org
-
-    """
 
     def save(self, filename="x3dna.pickle"):
-        """Save :attr:`profiles` as a Python pickle file *filename*.
-
-        Load profiles dictionary with ::
-
-           import cPickle
-           profiles = cPickle.load(open(filename))
-
-        """
-        import cPickle
-
-        cPickle.dump(
-            self.profiles, open(filename, "wb"), cPickle.HIGHEST_PROTOCOL
-        )
+        pass
 
     def mean_std(self):
-        """Returns the mean and standard deviation of base parameters.
-
-        Returns
-        -------
-        (list, list)
-            The tuple contains two lists with the means and the standard deviations
-            for the helicoidal parameters. The order for both lists is ``[shear,
-            stretch, stagger, buckle, propeller, opening, shift, slide, rise, tilt,
-            roll, twist]``.
-        """
-
-        # fmt: off
-        bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
-            bp_twist = [], [], [], [], [], [], [], [], [], [], [], []
-        # fmt: on
-        for i in range(len(self.profiles)):
-            bp_shear.append(self.profiles.values()[i].Shear)
-            bp_stretch.append(self.profiles.values()[i].Stretch)
-            bp_stagger.append(self.profiles.values()[i].Stagger)
-            bp_buckle.append(self.profiles.values()[i].Buckle)
-            bp_prop.append(self.profiles.values()[i].Propeller)
-            bp_open.append(self.profiles.values()[i].Opening)
-            bp_rise.append(self.profiles.values()[i].Rise)
-            bp_shift.append(self.profiles.values()[i].Shift)
-            bp_slide.append(self.profiles.values()[i].Slide)
-            bp_tilt.append(self.profiles.values()[i].Tilt)
-            bp_roll.append(self.profiles.values()[i].Roll)
-            bp_twist.append(self.profiles.values()[i].Twist)
-        # fmt: off
-        bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
-            bp_twist = np.array(bp_shear), np.array(bp_stretch), np.array(bp_stagger), np.array(bp_rise),\
-            np.array(bp_shift), np.array(bp_slide), np.array(bp_buckle), np.array(bp_prop),\
-            np.array(bp_open), np.array(bp_tilt), np.array(bp_roll), np.array(bp_twist)
-        # fmt: on
-        na_avg, na_std = [], []
-        for j in range(len(bp_shear[0])):
-            na_avg.append(
-                [
-                    np.mean(bp_shear[:, j]),
-                    np.mean(bp_stretch[:, j]),
-                    np.mean(bp_stagger[:, j]),
-                    np.mean(bp_buckle[:, j]),
-                    np.mean(bp_prop[:, j]),
-                    np.mean(bp_open[:, j]),
-                    np.mean(bp_shift[:, j]),
-                    np.mean(bp_slide[:, j]),
-                    np.mean(bp_rise[:, j]),
-                    np.mean(bp_tilt[:, j]),
-                    np.mean(bp_roll[:, j]),
-                    np.mean(bp_twist[:, j]),
-                ]
-            )
-            na_std.append(
-                [
-                    np.std(bp_shear[:, j]),
-                    np.std(bp_stretch[:, j]),
-                    np.std(bp_stagger[:, j]),
-                    np.std(bp_buckle[:, j]),
-                    np.std(bp_prop[:, j]),
-                    np.std(bp_open[:, j]),
-                    np.std(bp_shift[:, j]),
-                    np.std(bp_slide[:, j]),
-                    np.std(bp_rise[:, j]),
-                    np.std(bp_tilt[:, j]),
-                    np.std(bp_roll[:, j]),
-                    np.std(bp_twist[:, j]),
-                ]
-            )
-        na_avg, na_std = np.array(na_avg), np.array(na_std)
-        return na_avg, na_std
+        pass
 
     def mean(self):
         """Returns the mean value for the base parameters.
@@ -417,10 +51,8 @@ class BaseX3DNA(object):
             shift, slide, rise, tilt, roll, twist]``.
 
         """
-        # fmt: off
         bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
             bp_twist = [], [], [], [], [], [], [], [], [], [], [], []
-        # fmt: on
         for i in range(len(self.profiles)):
             bp_shear.append(self.profiles.values()[i].Shear)
             bp_stretch.append(self.profiles.values()[i].Stretch)
@@ -434,12 +66,10 @@ class BaseX3DNA(object):
             bp_tilt.append(self.profiles.values()[i].Tilt)
             bp_roll.append(self.profiles.values()[i].Roll)
             bp_twist.append(self.profiles.values()[i].Twist)
-        # fmt: off
         bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
             bp_twist = np.array(bp_shear), np.array(bp_stretch), np.array(bp_stagger), np.array(bp_rise),\
             np.array(bp_shift), np.array(bp_slide), np.array(bp_buckle), np.array(bp_prop),\
             np.array(bp_open), np.array(bp_tilt), np.array(bp_roll), np.array(bp_twist)
-        # fmt: on
 
         na_avg = []
         for j in range(len(bp_shear[0])):
@@ -473,10 +103,8 @@ class BaseX3DNA(object):
             propeller, opening, shift, slide, rise, tilt, roll, twist]``.
 
         """
-        # fmt: off
         bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
             bp_twist = [], [], [], [], [], [], [], [], [], [], [], []
-        # fmt: on
         for i in range(len(self.profiles)):
             bp_shear.append(self.profiles.values()[i].Shear)
             bp_stretch.append(self.profiles.values()[i].Stretch)
@@ -490,12 +118,10 @@ class BaseX3DNA(object):
             bp_tilt.append(self.profiles.values()[i].Tilt)
             bp_roll.append(self.profiles.values()[i].Roll)
             bp_twist.append(self.profiles.values()[i].Twist)
-        # fmt: off
         bp_shear, bp_stretch, bp_stagger, bp_rise, bp_shift, bp_slide, bp_buckle, bp_prop, bp_open, bp_tilt, bp_roll,\
             bp_twist = np.array(bp_shear), np.array(bp_stretch), np.array(bp_stagger), np.array(bp_rise),\
             np.array(bp_shift), np.array(bp_slide), np.array(bp_buckle), np.array(bp_prop),\
             np.array(bp_open), np.array(bp_tilt), np.array(bp_roll), np.array(bp_twist)
-        # fmt: on
 
         na_std = []
         for j in range(len(bp_shear[0])):
@@ -519,97 +145,15 @@ class BaseX3DNA(object):
         return na_std
 
     def plot(self, **kwargs):
-        """Plot time-averaged base parameters for each basse pair in a 1D graph.
-
-        One plot is produced for each parameter. It shows the the mean and
-        standard deviation for each individual base pair. Each plot is saved to
-        PNG file with name "<parameter_name>.png".
-
-        Parameters
-        ----------
-        ax : matplotlib.pyplot.Axes (optional)
-             Provide `ax` to have all plots plotted in the same axes.
-
-        """
-
-        na_avg, na_std = self.mean_std()
-        for k in range(len(na_avg[0])):
-            ax = kwargs.pop("ax", plt.subplot(111))
-            x = list(range(1, len(na_avg[:, k]) + 1))
-            ax.errorbar(x, na_avg[:, k], yerr=na_std[:, k], fmt="-o")
-            ax.set_xlim(0, len(na_avg[:, k]) + 1)
-            ax.set_xlabel(r"Nucleic Acid Number")
-            param = self.profiles.values()[0].dtype.names[k]
-            if param in [
-                "Shear",
-                "Stretch",
-                "Stagger",
-                "Rise",
-                "Shift",
-                "Slide",
-            ]:
-                ax.set_ylabel(r"{!s} ($\AA$)".format(param))
-            else:
-                ax.set_ylabel("{0!s} (deg)".format((param)))
-            ax.figure.savefig("{0!s}.png".format((param)))
-            ax.figure.clf()
+        pass
 
     def sorted_profiles_iter(self):
-        """Return an iterator over profiles sorted by frame/order parameter.
-
-        The iterator produces tuples ``(q, profile)``. Typically, `q` is the
-        frame number.
-        """
-        if self.profiles is None:
-            return
-        for q in sorted(self.profiles):
-            yield (q, self.profiles[q])
+        pass
 
     __iter__ = sorted_profiles_iter
 
 
 class X3DNA(BaseX3DNA):
-    """Run X3DNA_ on a single frame or a DCD trajectory.
-
-    Only a subset of all X3DNA control parameters is supported and can be set
-    with keyword arguments. For further details on X3DNA_ see the `X3DNA docs`_.
-
-    Running X3DNA with the :class:`X3DNA` class is a 3-step process:
-
-     1. set up the class with all desired parameters
-     2. run X3DNA with :meth:`X3DNA.run`
-     3. collect the data from the output file with :meth:`X3DNA.collect`
-
-    The class also provides some simple plotting functions of the collected
-    data such as :meth:`X3DNA.plot` or :meth:`X3DNA.plot3D`.
-
-    When methods return helicoidal basepair parameter as lists, then the order
-    is always
-
-    ====== ==============
-    index  parameter
-    ====== ==============
-     0     shear
-     1     stretch
-     2     stagger
-     3     buckle
-     4     propeller
-     5     opening
-     6     shift
-     7     slide
-     8     rise
-     9     tilt
-    10     roll
-    11     twist
-    ====== ==============
-
-    .. versionadded:: 0.8
-
-    .. deprecated:: 2.7.0
-        X3DNA will be removed in 3.0.0.
-
-    .. _`X3DNA docs`: http://forum.x3dna.org/
-    """
 
     @deprecate(
         release="2.7.0",
@@ -648,7 +192,6 @@ class X3DNA(BaseX3DNA):
         --------
         :class:`X3DNAtraj`
         """
-        # list of temporary files, to be cleaned up on __del__
         self.tempfiles = [
             "auxiliary.par",
             "bestpairs.pdb",
@@ -667,7 +210,6 @@ class X3DNA(BaseX3DNA):
 
         logger.info("Setting up X3DNA analysis for %(filename)r", vars(self))
 
-        # guess executables
         self.exe = {}
         x3dna_exe_name = kwargs.pop("executable", "xdna_ensemble")
         self.x3dna_param = kwargs.pop("x3dna_param", True)
@@ -694,14 +236,12 @@ class X3DNA(BaseX3DNA):
                 """find_pair -s %(filename)r stdout |analyze stdin """
             )
 
-        # sanity checks
         for program, path in self.exe.items():
             if path is None or which(path) is None:
                 logger.error(
                     "Executable %(program)r not found, should have been %(path)r.",
                     vars(),
                 )
-        # results
         self.profiles = OrderedDict()
 
     def run(self, **kwargs):
@@ -726,7 +266,6 @@ class X3DNA(BaseX3DNA):
         with open(outname, "w") as output:
             x3dna = subprocess.call([inp], shell=True)
         with open(outname, "r") as output:
-            # X3DNA is not very good at setting returncodes so check ourselves
             for line in output:
                 if line.strip().startswith(("*** ERROR ***", "ERROR")):
                     x3dna.returncode = 255
@@ -760,12 +299,6 @@ class X3DNA(BaseX3DNA):
               value but ``None`` [``None``]
 
         """
-        #        Shear    Stretch   Stagger   Buckle   Prop-Tw   Opening     Shift     Slide     Rise      Tilt        Roll      Twist
-        # 0123456789.0123456789.0123456789.0123456789.0123456789.0123456789.123456789.123456789.123456789.123456789.123456789.123456789.123456789.
-        #            11          22          33          44
-        # T-A     -0.033    -0.176     0.158   -12.177    -8.979     1.440     0.000     0.000     0.000     0.000     0.000     0.000
-        # C-G     -0.529     0.122    -0.002    -7.983   -10.083    -0.091    -0.911     1.375     3.213    -0.766    -4.065    41.492
-        # only parse bp_step.par
         x3dna_output = kwargs.pop("x3dnaout", self.logfile)
 
         run = kwargs.pop("run", 1)  # id number
@@ -793,7 +326,6 @@ class X3DNA(BaseX3DNA):
                 self.filename,
             )
 
-        # one recarray for each frame, indexed by frame number
         self.profiles = OrderedDict()
 
         logger.info(
@@ -864,7 +396,6 @@ class X3DNA(BaseX3DNA):
                             )
                             continue
                         else:
-                            # end of records (empty line)
                             read_data = False
                 else:
                     if line.startswith("#      Shift"):
@@ -910,7 +441,6 @@ class X3DNA(BaseX3DNA):
                             )
                             continue
                         else:
-                            # end of records (empty line)
                             read_data = False
             if self.x3dna_param is False:
                 frame_x3dna_output = np.rec.fromrecords(
@@ -925,15 +455,12 @@ class X3DNA(BaseX3DNA):
                     formats="f8,f8,f8,f8,f8,f8",
                     names="Shift,Slide,Rise,Tilt,Roll,Twist",
                 )
-            # store the profile
             self.profiles[x3dna_profile_no] = frame_x3dna_output
             logger.debug(
                 "Collected X3DNA profile for frame %d (%d datapoints)",
                 x3dna_profile_no,
                 len(frame_x3dna_output),
             )
-            # save a profile for each frame (for debugging and scripted processing)
-            # a tmp folder for each trajectory
             if outdir is not None:
                 rundir = os.path.join(outdir, "run_" + str(run))
                 os.system("rm -f tmp*.out")
@@ -951,7 +478,6 @@ class X3DNA(BaseX3DNA):
                     x3dna_profile_no,
                     frame_x3dna_txt,
                 )
-                # if we get here then we haven't found anything interesting
         if len(self.profiles) == length:
             logger.info(
                 "Collected X3DNA profiles for %d frames", len(self.profiles)
@@ -974,18 +500,6 @@ class X3DNA(BaseX3DNA):
 
 
 class X3DNAtraj(BaseX3DNA):
-    """Analyze all frames in a trajectory.
-
-    The :class:`X3DNA` class provides a direct interface to X3DNA. X3DNA itself
-    has limited support for analysing trajectories but cannot deal with all the
-    trajectory formats understood by MDAnalysis. This class can take any
-    universe and feed it to X3DNA. By default it sequentially creates a PDB for
-    each frame and runs X3DNA on the frame.
-
-
-    .. deprecated:: 2.7.0
-        X3DNA will be removed in 3.0.0.
-    """
 
     @deprecate(
         release="2.7.0",
@@ -1039,7 +553,6 @@ class X3DNAtraj(BaseX3DNA):
 
         self.x3dna_kwargs = kwargs
 
-        # processing
 
     def run(self, **kwargs):
         """Run X3DNA on the whole trajectory and collect profiles.

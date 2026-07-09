@@ -1,69 +1,7 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-Cluster representation --- :mod:`MDAnalysis.analysis.encore.clustering.ClusterCollection`
-=========================================================================================
-
-The module contains the Cluster and ClusterCollection classes which are
-designed to store results from clustering algorithms.
-
-:Author: Matteo Tiberti, Wouter Boomsma, Tone Bengtsen
-
-.. versionadded:: 0.16.0
-
-.. deprecated:: 2.8.0
-   This module is deprecated in favour of the 
-   MDAKit `mdaencore <https://mdanalysis.org/mdaencore/>`_ and will be removed
-   in MDAnalysis 3.0.0.
-
-"""
 import numpy as np
 
 
 class Cluster(object):
-    """
-    Generic Cluster class for clusters with centroids.
-
-    Attributes
-    ----------
-
-    id : int
-        Cluster ID number. Useful for the ClustersCollection class
-
-    metadata : iterable
-        dict of lists or numpy.array, containing metadata for the cluster
-        elements. The iterable must return the same number of elements as
-        those that belong to the cluster.
-
-    size : int
-        number of elements.
-
-    centroid : element object
-        cluster centroid.
-
-    elements : numpy.array
-        array containing the cluster elements.
-    """
 
     def __init__(self, elem_list=None, centroid=None, idn=None, metadata=None):
         """Class constructor. If elem_list is None, an empty cluster is created
@@ -148,17 +86,6 @@ class Cluster(object):
 
 
 class ClusterCollection(object):
-    """Clusters collection class; this class represents the results of a full
-    clustering run. It stores a group of clusters defined as
-    encore.clustering.Cluster objects.
-
-    Attributes
-    ----------
-
-    clusters : list
-        list of of Cluster objects which are part of the Cluster collection
-
-    """
 
     def __init__(self, elements=None, metadata=None):
         """Class constructor. If elements is None, an empty cluster collection
@@ -226,29 +153,10 @@ class ClusterCollection(object):
             idn += 1
 
     def get_ids(self):
-        """
-        Get the ID numbers of the clusters
-
-        Returns
-        -------
-
-        ids : list of int
-        list of cluster ids
-        """
-        return [v.id for v in self.clusters]
+        pass
 
     def get_centroids(self):
-        """
-        Get the centroids of the clusters
-
-        Returns
-        -------
-
-        centroids : list of cluster element objects
-        list of cluster centroids
-        """
-
-        return [v.centroid for v in self.clusters]
+        pass
 
     def __iter__(self):
         """

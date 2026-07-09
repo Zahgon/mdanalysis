@@ -1,145 +1,5 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-"""PDB structure files in MDAnalysis --- :mod:`MDAnalysis.coordinates.PDB`
-========================================================================
-
-MDAnalysis reads coordinates from PDB files and additional optional
-data such as B-factors. It is also possible to substitute a PDB file
-instead of PSF file in order to define the list of atoms (but no
-connectivity information will be available in this case).
-
-PDB files contain both coordinate and atom information. It is also possible to
-write trajectories as multi-frame (or multi-model) PDB files. This is not very
-space efficient but is sometimes the lowest common denominator for exchanging
-trajectories. Single frame and multi-frame PDB files are automatically
-recognized; the only difference is thath the single-frame PDB is represented as
-a trajectory with only one frame.
-
-In order to write a selection to a PDB file one typically uses the
-:meth:`MDAnalysis.core.groups.AtomGroup.write` method of the selection::
-
-  calphas = universe.select_atoms("name CA")
-  calphas.write("calpha_only.pdb")
-
-This uses the coordinates from the current timestep of the trajectory.
-
-In order to write a PDB trajectory one needs to first obtain a multi-frame
-writer (keyword *multiframe* = ``True``) and then iterate through the
-trajectory, while writing each frame::
-
-  calphas = universe.select_atoms("name CA")
-  with MDAnalysis.Writer("calpha_traj.pdb", multiframe=True) as W:
-      for ts in u.trajectory:
-          W.write(calphas)
-
-It is important to *always close the trajectory* when done because only at this
-step is the final END_ record written, which is required by the `PDB 3.3
-standard`_. Using the writer as a context manager ensures that this always
-happens.
-
-
-Capabilities
-------------
-
-A pure-Python implementation for PDB files commonly encountered in MD
-simulations comes under the names :class:`PDBReader` and :class:`PDBWriter`. It
-only implements a subset of the `PDB 3.3 standard`_ and also allows some
-typical enhancements such as 4-letter resids (introduced by CHARMM/NAMD).
-
-The :class:`PDBReader` can read multi-frame PDB files and represents
-them as a trajectory. The :class:`PDBWriter` can write single and
-multi-frame PDB files as specified by the *multiframe* keyword. By default, it
-writes single frames. On the other hand, the :class:`MultiPDBWriter` is set up
-to write a PDB trajectory by default (equivalent to using *multiframe* =
-``True``).
-
-
-Examples for working with PDB files
------------------------------------
-
-A **single frame PDB** can be written with the
-:meth:`~MDAnalysis.core.groups.AtomGroup.write` method of any
-:class:`~MDAnalysis.core.groups.AtomGroup`::
-
-   protein = u.select_atoms("protein")
-   protein.write("protein.pdb")
-
-Alternatively, get the single frame writer and supply the
-:class:`~MDAnalysis.core.groups.AtomGroup`::
-
-  protein = u.select_atoms("protein")
-  with MDAnalysis.Writer("protein.pdb") as pdb:
-      pdb.write(protein)
-
-In order to write a **multi-frame PDB trajectory** from a universe *u* one can
-do the following::
-
-  with MDAnalysis.Writer("all.pdb", multiframe=True) as pdb:
-      for ts in u.trajectory:
-          pdb.write(u)
-
-Similarly, writing only a protein::
-
-  protein = u.select_atoms("protein")
-  with MDAnalysis.Writer("protein.pdb", multiframe=True) as pdb:
-      for ts in u.trajectory:
-          pdb.write(protein)
-
-
-
-Classes
--------
-
-.. versionchanged:: 0.16.0
-   PDB readers and writers based on :class:`Bio.PDB.PDBParser` were retired and
-   removed.
-
-
-.. autoclass:: PDBReader
-   :members:
-
-.. autoclass:: PDBWriter
-   :members:
-
-   .. automethod:: _check_pdb_coordinates
-   .. automethod:: _write_pdb_bonds
-   .. automethod:: _update_frame
-   .. automethod:: _write_timestep
-
-.. autoclass:: MultiPDBWriter
-   :members:
-
-.. autoclass:: ExtendedPDBReader
-   :members:
-   :inherited-members:
-
-
-.. _`PDB 3.3 standard`:
-    http://www.wwpdb.org/documentation/file-format-content/format33/v3.3.html
-
-"""
 from io import StringIO, BytesIO
 import os
 import errno
@@ -160,110 +20,10 @@ from ..exceptions import NoDataError
 
 logger = logging.getLogger("MDAnalysis.coordinates.PBD")
 
-# Pairs of residue name / atom name in use to deduce PDB formatted atom names
 Pair = collections.namedtuple("Atom", "resname name")
 
 
 class PDBReader(base.ReaderBase):
-    """PDBReader that reads a `PDB-formatted`_ file, no frills.
-
-    The following *PDB records* are parsed (see `PDB coordinate section`_ for
-    details):
-
-    - *CRYST1* for unitcell A,B,C, alpha,beta,gamma
-    - *ATOM* or *HETATM* for serial,name,resName,chainID,resSeq,x,y,z,occupancy,tempFactor
-    - *HEADER* (:attr:`header`), *TITLE* (:attr:`title`), *COMPND*
-        (:attr:`compound`), *REMARK* (:attr:`remarks`)
-    - all other lines are ignored
-
-
-    Reads multi-`MODEL`_ PDB files as trajectories.  The `Timestep.data` dictionary
-    holds the occupancy and tempfactor (bfactor) values for each atom for a given frame.
-    These attributes are commonly appropriated to store other time varying properties
-    and so they are exposed here. Note this does not update the `AtomGroup` attributes,
-    as the topology does not change with trajectory iteration.
-
-    .. _PDB-formatted:
-       http://www.wwpdb.org/documentation/file-format-content/format33/v3.3.html
-    .. _PDB coordinate section:
-       http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html
-    .. _MODEL:
-       http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#MODEL
-
-    =============  ============  ===========  =============================================
-    COLUMNS        DATA  TYPE    FIELD        DEFINITION
-    =============  ============  ===========  =============================================
-    1 -  6         Record name   "CRYST1"
-    7 - 15         Real(9.3)     a              a (Angstroms).
-    16 - 24        Real(9.3)     b              b (Angstroms).
-    25 - 33        Real(9.3)     c              c (Angstroms).
-    34 - 40        Real(7.2)     alpha          alpha (degrees).
-    41 - 47        Real(7.2)     beta           beta (degrees).
-    48 - 54        Real(7.2)     gamma          gamma (degrees).
-
-    1 -  6         Record name   "ATOM  "
-    7 - 11         Integer       serial       Atom  serial number.
-    13 - 16        Atom          name         Atom name.
-    17             Character     altLoc       Alternate location indicator.
-    18 - 21        Residue name  resName      Residue name.
-    22             Character     chainID      Chain identifier.
-    23 - 26        Integer       resSeq       Residue sequence number.
-    27             AChar         iCode        Code for insertion of residues.
-    31 - 38        Real(8.3)     x            Orthogonal coordinates for X in Angstroms.
-    39 - 46        Real(8.3)     y            Orthogonal coordinates for Y in Angstroms.
-    47 - 54        Real(8.3)     z            Orthogonal coordinates for Z in Angstroms.
-    55 - 60        Real(6.2)     occupancy    Occupancy.
-    61 - 66        Real(6.2)     tempFactor   Temperature  factor.
-    67 - 72                                   (not used in the official PDB format)
-    73 - 76        String        segID        (unofficial PDB format*)
-    77 - 78        LString(2)    element      Element symbol, right-justified.
-    79 - 80        LString(2)    charge       Charge  on the atom.
-    =============  ============  ===========  =============================================
-
-    Notes
-    -----
-    If a system does not have unit cell parameters (such as in electron
-    microscopy structures), the PDB file format requires the CRYST1_ field to
-    be provided with unitary values (cubic box with sides of 1 Å) and an
-    appropriate REMARK. If unitary values are found within the CRYST1_ field,
-    :code:`PDBReader` will not set unit cell dimensions (which will take the
-    default value :code:`np.zeros(6)`, see Issue #2698)
-    and it will warn the user.
-
-    .. _CRYST1: http://www.wwpdb.org/documentation/file-format-content/format33/sect8.html#CRYST1
-
-    *The columns 73-76 are not part of the official PDB format but are used by
-    some programs to store/operate the segment ID. For instance, Chimera_ assigns
-    it as the attribute `pdbSegment` to allow command-line specification.
-
-    .. _Chimera:
-        https://www.cgl.ucsf.edu/chimera/docs/UsersGuide/tutorials/pdbintro.html#note6
-
-    See Also
-    --------
-    :class:`PDBWriter`
-    :class:`PDBReader`
-
-    If you would like to force the use of chainID as the segID when parsing PDB,
-    please use the keyword argument `force_chainids_to_segids=True`
-    (:class:`MDAnalysis.topology.PDBParser.PDBParser`).
-    This will prioritize the chain ID to the segment ID.
-
-
-    .. versionchanged:: 0.11.0
-       * Frames now 0-based instead of 1-based
-       * New :attr:`title` (list with all TITLE lines).
-    .. versionchanged:: 0.19.1
-       Can now read PDB files with DOS line endings
-    .. versionchanged:: 0.20.0
-       Strip trajectory header of trailing spaces and newlines
-    .. versionchanged:: 1.0.0
-       Raise user warning for CRYST1_ record with unitary values
-       (cubic box with sides of 1 Å) and do not set cell dimensions.
-    .. versionchanged:: 2.5.0
-       Tempfactors (aka bfactors) are now read into the ts.data dictionary each
-       frame.  Occupancies are also read into this dictionary.
-    """
 
     format = ["PDB", "ENT"]
     units = {"time": None, "length": "Angstrom"}
@@ -283,8 +43,6 @@ class PDBReader(base.ReaderBase):
         try:
             self.n_atoms = kwargs["n_atoms"]
         except KeyError:
-            # hackish, but should work and keeps things DRY
-            # regular MDA usage via Universe doesn't follow this route
             from MDAnalysis.topology import PDBParser
 
             with PDBParser.PDBParser(self.filename) as p:
@@ -292,7 +50,6 @@ class PDBReader(base.ReaderBase):
             self.n_atoms = top.n_atoms
 
         self.model_offset = kwargs.pop("model_offset", 0)
-        # dummy/default variables as these are read
         header = ""
         title = []
         compound = []
@@ -300,16 +57,9 @@ class PDBReader(base.ReaderBase):
 
         self.ts = self._Timestep(self.n_atoms, **self._ts_kwargs)
 
-        # Record positions in file of CRYST and MODEL headers
-        # then build frame offsets to start at the minimum of these
-        # This allows CRYST to come either before or after MODEL
-        # This assumes that **either**
-        # - pdbfile has a single CRYST (NVT)
-        # - pdbfile has a CRYST for every MODEL (NPT)
         models = []
         crysts = []
 
-        # hack for streamIO
         if isinstance(filename, util.NamedStream) and isinstance(
             filename.stream, StringIO
         ):
@@ -319,19 +69,13 @@ class PDBReader(base.ReaderBase):
 
         line = "magical"
         while line:
-            # need to use readline so tell gives end of line
-            # (rather than end of current chunk)
             line = pdbfile.readline()
 
             if line[:5] == b"MODEL":
                 models.append(pdbfile.tell())
             elif line[:5] == b"CRYST":
-                # remove size of line to get **start** of CRYST line
                 crysts.append(pdbfile.tell() - len(line))
             elif line[:6] == b"HEADER":
-                # classification = line[10:50]
-                # date = line[50:59]
-                # idCode = line[62:66]
                 header = line[10:66].strip().decode()
             elif line[:5] == b"TITLE":
                 title.append(line[8:80].strip().decode())
@@ -348,16 +92,12 @@ class PDBReader(base.ReaderBase):
         self.remarks = remarks
 
         if not models:
-            # No model entries
-            # so read from start of file to read first frame
             models.append(0)
         if len(crysts) == len(models):
             offsets = [min(a, b) for a, b in zip(models, crysts)]
         else:
             offsets = models
-        # Position of the start of each frame
         self._start_offsets = offsets
-        # Position of the end of each frame
         self._stop_offsets = offsets[1:] + [end]
         self.n_frames = len(offsets)
 
@@ -380,8 +120,6 @@ class PDBReader(base.ReaderBase):
         return PDBWriter(filename, **kwargs)
 
     def _reopen(self):
-        # Pretend the current TS is -1 (in 0 based) so "next" is the
-        # 0th frame
         self.close()
         self._pdbfile = util.anyopen(self.filename, "rb")
         self.ts.frame = -1
@@ -390,11 +128,7 @@ class PDBReader(base.ReaderBase):
         if ts is None:
             ts = self.ts
         else:
-            # TODO: cleanup _read_frame() to use a "free" Timestep
             raise NotImplementedError("PDBReader cannot assign to a timestep")
-        # frame is 1-based. Normally would add 1 to frame before calling
-        # self._read_frame to retrieve the subsequent ts. But self._read_frame
-        # assumes it is being passed a 0-based frame, and adjusts.
         frame = self.frame + 1
         return self._read_frame(frame)
 
@@ -429,20 +163,16 @@ class PDBReader(base.ReaderBase):
         tempfactor = np.ones(self.n_atoms)
         saw_tempfactor = False
 
-        # Seek to start and read until start of next frame
         self._pdbfile.seek(start)
         chunk = self._pdbfile.read(stop - start).decode()
 
         tmp_buf = []
         for line in chunk.splitlines():
             if line[:6] in ("ATOM  ", "HETATM"):
-                # we only care about coordinates
                 tmp_buf.append([line[30:38], line[38:46], line[46:54]])
                 try:
-                    # does an implicit str -> float conversion
                     occupancy[pos] = line[54:60]
                 except ValueError:
-                    # Be tolerant for ill-formated or empty occupancies
                     pass
                 try:
                     tempfactor[pos] = line[60:66]
@@ -452,7 +182,6 @@ class PDBReader(base.ReaderBase):
                     saw_tempfactor = True
                 pos += 1
             elif line[:6] == "CRYST1":
-                # does an implicit str -> float conversion
                 try:
                     cell_dims = np.array(
                         [
@@ -485,7 +214,6 @@ class PDBReader(base.ReaderBase):
                     else:
                         self.ts.dimensions = cell_dims
 
-        # check if atom number changed
         if pos != self.n_atoms:
             raise ValueError(
                 "Inconsistency in file '{}': The number of atoms "
@@ -496,11 +224,9 @@ class PDBReader(base.ReaderBase):
                 "".format(self.filename, pos, frame, self.n_atoms)
             )
 
-        # doing the conversion from list to array at the end is faster
         self.ts.positions = tmp_buf
 
         if self.convert_units:
-            # both happen inplace
             self.convert_pos_from_native(self.ts._pos)
             if not self.ts.dimensions is None:
                 self.convert_pos_from_native(self.ts.dimensions[:3])
@@ -516,94 +242,6 @@ class PDBReader(base.ReaderBase):
 
 
 class PDBWriter(base.WriterBase):
-    """PDB writer that implements a subset of the `PDB 3.3 standard`_ .
-
-    PDB format as used by NAMD/CHARMM: 4-letter resnames and segID are allowed,
-    altLoc is written.
-
-    The :class:`PDBWriter` can be used to either dump a coordinate
-    set to a PDB file (operating as a "single frame writer", selected with the
-    constructor keyword *multiframe* = ``False``, the default) or by writing a
-    PDB "movie" (multi frame mode, *multiframe* = ``True``), consisting of
-    multiple models (using the MODEL_ and ENDMDL_ records).
-
-    .. _`PDB 3.3 standard`:
-       http://www.wwpdb.org/documentation/file-format-content/format33/v3.3.html
-    .. _ATOM: http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#ATOM
-    .. _COMPND: http://www.wwpdb.org/documentation/file-format-content/format33/sect2.html#COMPND
-    .. _CONECT: http://www.wwpdb.org/documentation/file-format-content/format33/sect10.html#CONECT
-    .. _END: http://www.wwpdb.org/documentation/file-format-content/format33/sect11.html#END
-    .. _ENDMDL: http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#ENDMDL
-    .. _HEADER: http://www.wwpdb.org/documentation/file-format-content/format33/sect2.html#HEADER
-    .. _HETATM: http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#HETATM
-    .. _MODEL: http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#MODEL
-    .. _NUMMDL: http://www.wwpdb.org/documentation/file-format-content/format33/sect2.html#NUMMDL
-    .. _REMARKS: http://www.wwpdb.org/documentation/file-format-content/format33/remarks.html
-    .. _TITLE: http://www.wwpdb.org/documentation/file-format-content/format33/sect2.html#TITLE
-
-    Note
-    ----
-    Writing bonds currently only works when writing a whole :class:`Universe`
-    and if bond information is available in the topology.  (For selections
-    smaller than the whole :class:`Universe`, the atom numbering in the CONECT_
-    records would not match the numbering of the atoms in the new PDB file and
-    therefore a :exc:`NotImplementedError` is raised.)
-
-    The maximum frame number that can be stored in a PDB file is 9999 and it
-    will wrap around (see :meth:`MODEL` for further details).
-
-    The CRYST1_ record specifies the unit cell. This record is set to
-    unitary values (cubic box with sides of 1 Å) if unit cell dimensions
-    are not set (:code:`None` or :code:`np.zeros(6)`,
-    see Issue #2698).
-
-    When the :attr:`record_types` attribute is present (e.g. Universe object
-    was created by loading a PDB file), ATOM_ and HETATM_ record type
-    keywords are written out accordingly. Otherwise, the ATOM_ record type
-    is the default output.
-
-    The CONECT_ record is written out, if required, when the output stream
-    is closed.
-
-    See Also
-    --------
-    This class is identical to :class:`MultiPDBWriter` with the one
-    exception that it defaults to writing single-frame PDB files as if
-    `multiframe` = ``False`` was selected.
-
-
-    .. versionchanged:: 0.7.5
-       Initial support for multi-frame PDB files.
-
-    .. versionchanged:: 0.7.6
-       The *multiframe* keyword was added to select the writing mode. The
-       writing of bond information (CONECT_ records) is now disabled by default
-       but can be enabled with the *bonds* keyword.
-
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based
-
-    .. versionchanged:: 0.14.0
-       PDB doesn't save charge information
-
-    .. versionchanged:: 0.20.0
-       Strip trajectory header of trailing spaces and newlines
-
-    .. versionchanged:: 1.0.0
-       ChainID now comes from the last character of segid, as stated in the documentation.
-       An indexing issue meant it previously used the first charater (Issue #2224)
-
-    .. versionchanged:: 2.0.0
-       Add the `redindex` argument. Setting this keyword to ``True``
-       (the default) preserves the behavior in earlier versions of MDAnalysis.
-       The PDB writer checks for a valid chainID entry instead of using the
-       last character of segid. Should a chainID not be present, or not
-       conform to the PDB standard, the default value of  'X' is used.
-
-    .. versionchanged:: 2.3.0
-       Do not write unusable conect records when ag index
-       is larger than 100000.
-    """
 
     fmt = {
         "ATOM": (
@@ -636,12 +274,9 @@ class PDBWriter(base.WriterBase):
     format = ["PDB", "ENT"]
     units = {"time": None, "length": "Angstrom"}
     pdb_coor_limits = {"min": -999.9995, "max": 9999.9995}
-    #: wrap comments into REMARK records that are not longer than
-    # :attr:`remark_max_length` characters.
     remark_max_length = 66
     multiframe = False
 
-    # These attributes are used to deduce how to format the atom name.
     ions = (
         "FE",
         "AS",
@@ -665,12 +300,7 @@ class PDBWriter(base.WriterBase):
         "GD",
         "RU",
     )
-    # Mercurial can be confused for hydrogen gamma. Yet, mercurial is
-    # rather rare in the PDB. Here are all the residues that contain
-    # mercurial.
     special_hg = ("CMH", "EMC", "MBO", "MMC", "HGB", "BE7", "PMB")
-    # Chloride can be confused for a carbon. Here are the residues that
-    # contain chloride.
     special_cl = (
         "0QE",
         "CPT",
@@ -701,11 +331,7 @@ class PDBWriter(base.WriterBase):
         "PCI",
         "VGH",
     )
-    # In these pairs, the atom name is aligned on the first column
-    # (column 13).
     include_pairs = (Pair("OEC", "CA1"), Pair("PLL", "PD"), Pair("OEX", "CA1"))
-    # In these pairs, the atom name is aligned on the second column
-    # (column 14), but other rules would align them on the first column.
     exclude_pairs = (
         Pair("C14", "C14"),
         Pair("C15", "C15"),
@@ -765,14 +391,9 @@ class PDBWriter(base.WriterBase):
             numbers starting at 1. Else, use the atom id.
 
         """
-        # n_atoms = None : dummy keyword argument
-        # (not used, but Writer() always provides n_atoms as the second argument)
 
-        # TODO: - remarks should be a list of lines and written to REMARK
-        #       - additional title keyword could contain line for TITLE
 
         self.filename = filename
-        # convert length and time to base units
         self.convert_units = convert_units
         self._multiframe = (
             self.multiframe if multiframe is None else multiframe
@@ -853,9 +474,6 @@ class PDBWriter(base.WriterBase):
 
         self.COMPND(u.trajectory)
         try:
-            # currently inconsistent: DCDReader gives a string,
-            # PDB*Reader a list, so always get a list
-            # split long single lines into chunks of 66 chars
             remarks = []
             for line in util.asiterable(u.trajectory.remarks):
                 remarks.extend(textwrap.wrap(line, self.remark_max_length))
@@ -864,13 +482,8 @@ class PDBWriter(base.WriterBase):
             pass
 
         if u.trajectory.ts.dimensions is None:
-            # Unitary unit cell by default. See PDB standard:
-            # http://www.wwpdb.org/documentation/file-format-content/format33/sect8.html#CRYST1
             self.CRYST1(np.array([1.0, 1.0, 1.0, 90.0, 90.0, 90.0]))
 
-            # Add CRYST1 REMARK (285)
-            # The SCALE record is not included
-            # (We are only implementing a subset of the PDB standard)
             self.REMARK(
                 "285 UNITARY VALUES FOR THE UNIT CELL AUTOMATICALLY SET"
             )
@@ -906,17 +519,10 @@ class PDBWriter(base.WriterBase):
             a PDB file with invalid coordinates (Issue #2512)
         """
         atoms = self.obj.atoms  # make sure to use atoms (Issue 46)
-        # can write from selection == Universe (Issue 49)
         coor = atoms.positions
 
-        # check if any coordinates are illegal (coordinates are already in
-        # Angstroem per package default)
         if self.has_valid_coordinates(self.pdb_coor_limits, coor):
             return True
-        # note the precarious close() here: we know that the file is open and
-        # we now prepare to remove what we have already written (header and
-        # such) or add a REMARK (which allows the user to look at the
-        # previously written frames)
         if self.frames_written > 1:
             self.REMARK(
                 "Incomplete multi-frame trajectory.",
@@ -972,7 +578,6 @@ class PDBWriter(base.WriterBase):
             mapping = {id_: id_ for id_ in self.obj.atoms.ids}
             atoms = np.sort(self.obj.atoms.ids)
         if self.bonds == "conect":
-            # Write out only the bonds that were defined in CONECT records
             bonds = (
                 (
                     getattr(bond[0], index_attribute),
@@ -1040,8 +645,6 @@ class PDBWriter(base.WriterBase):
         if len(obj.atoms) == 0:
             raise IndexError("Cannot write empty AtomGroup")
 
-        # remember obj for some of other methods --- NOTE: this is an evil/lazy
-        # hack...
         self.obj = obj
         self.ts = obj.universe.trajectory.ts
 
@@ -1065,62 +668,10 @@ class PDBWriter(base.WriterBase):
 
         self._update_frame(obj)
         self._write_pdb_header()
-        # Issue 105: with write() ONLY write a single frame; use
-        # write_all_timesteps() to dump everything in one go, or do the
-        # traditional loop over frames
         self._write_next_frame(self.ts, multiframe=self._multiframe)
-        # END and CONECT records are written when file is being close()d
 
     def write_all_timesteps(self, obj):
-        """Write all timesteps associated with *obj* to the PDB file.
-
-        *obj* can be a :class:`~MDAnalysis.core.groups.AtomGroup`
-        or a :class:`~MDAnalysis.core.universe.Universe`.
-
-        The method writes the frames from the one specified as *start* until
-        the end, using a step of *step* (*start* and *step* are set in the
-        constructor). Thus, if *u* is a Universe then ::
-
-           u.trajectory[-2]
-           pdb = PDBWriter("out.pdb", u.atoms.n_atoms)
-           pdb.write_all_timesteps(u)
-
-        will write a PDB trajectory containing the last 2 frames and ::
-
-           pdb = PDBWriter("out.pdb", u.atoms.n_atoms, start=12, step=2)
-           pdb.write_all_timesteps(u)
-
-        will be writing frames 12, 14, 16, ...
-
-
-        .. versionchanged:: 0.11.0
-           Frames now 0-based instead of 1-based
-
-        .. versionchanged:: 2.0.0
-           CONECT_ record moved to :meth:`close`
-        """
-
-        self._update_frame(obj)
-        self._write_pdb_header()
-
-        start, step = self.start, self.step
-        traj = obj.universe.trajectory
-
-        # Start from trajectory[0]/frame 0, if there are more than 1 frame.
-        # If there is only 1 frame, the traj.frames is not like a python list:
-        # accessing trajectory[-1] raises key error.
-        if not start and traj.n_frames > 1:
-            start = traj.frame
-
-        for framenumber in range(start, len(traj), step):
-            traj[framenumber]
-            self._write_next_frame(self.ts, multiframe=True)
-
-        # CONECT record is written when the file is being close()d
-        self.close()
-
-        # Set the trajectory to the starting position
-        traj[start]
+        pass
 
     def _write_next_frame(self, ts=None, **kwargs):
         """write a new timestep to the PDB file
@@ -1211,7 +762,6 @@ class PDBWriter(base.WriterBase):
 
         outcharges = charges.astype(object)
         outcharges[outcharges == 0] = ""  # empty strings for no charge case
-        # using np.where is more efficient than looping in sparse cases
         for i in np.where(charges < 0)[0]:
             if charges[i] < -9:
                 errmsg = "formal charge < -9 is not supported by PDB standard"
@@ -1267,8 +817,6 @@ class PDBWriter(base.WriterBase):
         if multiframe:
             self.MODEL(self.frames_written + 1)
 
-        # Make zero assumptions on what information the AtomGroup has!
-        # theoretically we could get passed only indices!
         def get_attr(attrname, default):
             """Try and pull info off atoms, else fake it
 
@@ -1342,8 +890,6 @@ class PDBWriter(base.WriterBase):
 
         chainids = validate_chainids(chainids, "X")
 
-        # If reindex == False, we use the atom ids for the serial. We do not
-        # want to use a fallback here.
         if not self._reindex:
             try:
                 atom_ids = atoms.ids
@@ -1375,7 +921,6 @@ class PDBWriter(base.WriterBase):
             vals["element"] = elements[i][:2].upper()
             vals["charge"] = formal_charges[i]
 
-            # record_type attribute, if exists, can be ATOM or HETATM
             try:
                 self.pdbfile.write(self.fmt[record_types[i]].format(**vals))
             except KeyError:
@@ -1461,7 +1006,6 @@ class PDBWriter(base.WriterBase):
 
         """
         if not self.has_END:
-            # only write a single END record
             self.pdbfile.write(self.fmt["END"])
         self.has_END = True
 
@@ -1477,53 +1021,11 @@ class PDBWriter(base.WriterBase):
 
 
 class ExtendedPDBReader(PDBReader):
-    """PDBReader that reads a PDB-formatted file with five-digit residue numbers.
-
-    This reader does not conform to the `PDB 3.3 standard`_ because it allows
-    five-digit residue numbers that may take up columns 23 to 27 (inclusive)
-    instead of being confined to 23-26 (with column 27 being reserved for the
-    insertion code in the PDB standard). PDB files in this format are written
-    by popular programs such as VMD_.
-
-    See Also
-    --------
-    :class:`PDBReader`
-
-
-    .. _VMD: http://www.ks.uiuc.edu/Research/vmd/
-
-    .. versionadded:: 0.8
-    """
 
     format = "XPDB"
 
 
 class MultiPDBWriter(PDBWriter):
-    """PDB writer that implements a subset of the `PDB 3.3 standard`_ .
-
-    PDB format as used by NAMD/CHARMM: 4-letter resnames and segID, altLoc
-    is written.
-
-    By default, :class:`MultiPDBWriter` writes a PDB "movie" (multi frame mode,
-    *multiframe* = ``True``), consisting of multiple models (using the MODEL_
-    and ENDMDL_ records).
-
-
-    .. _MODEL: http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#MODEL
-    .. _ENDMDL: http://www.wwpdb.org/documentation/file-format-content/format33/sect9.html#ENDMDL
-    .. _CONECT: http://www.wwpdb.org/documentation/file-format-content/format33/sect10.html#CONECT
-
-
-    See Also
-    --------
-    This class is identical to :class:`PDBWriter` with the one
-    exception that it defaults to writing multi-frame PDB files instead of
-    single frames.
-
-
-    .. versionadded:: 0.7.6
-
-    """
 
     format = ["PDB", "ENT"]
     multiframe = True  # For Writer registration

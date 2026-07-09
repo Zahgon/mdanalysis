@@ -1,97 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""RDKit molecule I/O --- :mod:`MDAnalysis.converters.RDKit`
-================================================================
-
-Read coordinates data from an `RDKit <https://www.rdkit.org/docs/>`__
-:class:`rdkit.Chem.rdchem.Mol` with
-:class:`RDKitReader` into an MDAnalysis Universe. Convert it back to a
-:class:`rdkit.Chem.rdchem.Mol` with :class:`RDKitConverter`.
-
-
-Example
--------
-
-To read an RDKit molecule and then convert the AtomGroup back to an RDKit
-molecule::
-
-    >>> from rdkit import Chem
-    >>> import MDAnalysis as mda
-    >>> mol = Chem.MolFromMol2File("docking_poses.mol2", removeHs=False)
-    >>> u = mda.Universe(mol)
-    >>> u
-    <Universe with 42 atoms>
-    >>> u.trajectory
-    <RDKitReader with 10 frames of 42 atoms>
-    >>> u.atoms.convert_to("RDKIT")
-    <rdkit.Chem.rdchem.Mol object at 0x7fcebb958148>
-
-
-.. warning::
-    The RDKit converter is currently *experimental* and may not work as
-    expected for all molecules. Currently the converter accurately
-    infers the structures of approximately 99% of the `ChEMBL27`_ dataset.
-    Work is currently ongoing on further improving this and updates to the
-    converter are expected in future releases of MDAnalysis.
-    Please see `Issue #3339`_ and the `RDKitConverter benchmark`_ for more
-    details.
-
-Instead of using the default bond-order and charge inferring algorithm that
-relies on the topology alone and the presence of explicit hydrogen atoms, you
-can also use alternative builtin algorithms (see the
-:mod:`~MDAnalysis.converters.RDKitInferring` module) or even your own function
-to modify the RDKit molecule::
-
-    >>> template = Chem.MolFromSmiles("CC(=O)Oc1ccccc1C(=O)O")
-    >>> inferrer = mda.converters.RDKitInferring.TemplateInferrer(
-    ...     template=template
-    ... )
-    >>> u.atoms.convert_to.rdkit(inferrer=inferrer)
-    <rdkit.Chem.rdchem.Mol at 0x7f70ee6f3ca0>
-    >>> def dummy_inferrer(mol):
-    ...     # assign bond orders and do any other modification here
-    ...     return mol
-    >>> u.atoms.convert_to.rdkit(inferrer=dummy_inferrer)
-    <rdkit.Chem.rdchem.Mol at 0x7f70ee6f2b90>
-
-
-Classes
--------
-
-.. autoclass:: RDKitReader
-   :members:
-
-.. autoclass:: RDKitConverter
-   :members:
-
-
-.. Links
-
-.. _`ChEMBL27`: https://ftp.ebi.ac.uk/pub/databases/chembl/ChEMBLdb/releases/chembl_27/
-.. _`Issue #3339`: https://github.com/MDAnalysis/mdanalysis/issues/3339
-.. _`RDKitConverter benchmark`: https://github.com/MDAnalysis/RDKitConverter-benchmark
-"""
 
 import copy
 import warnings
@@ -123,7 +30,6 @@ RDATTRIBUTES = {
     "tempfactors": "TempFactor",
 }
 DEFAULT_INFERER = MDAnalysisInferrer()
-# only here for backwards compatibility
 _infer_bo_and_charges = DEFAULT_INFERER._infer_bo_and_charges
 _standardize_patterns = DEFAULT_INFERER._standardize_patterns
 MONATOMIC_CATION_CHARGES = MDAnalysisInferrer.MONATOMIC_CATION_CHARGES
@@ -133,25 +39,14 @@ _deduce_PDB_atom_name = PDBWriter(StringIO())._deduce_PDB_atom_name
 
 
 class RDKitReader(memory.MemoryReader):
-    """Coordinate reader for RDKit.
-
-    .. versionadded:: 2.0.0
-    """
 
     format = "RDKIT"
 
-    # Structure.coordinates always in Angstrom
     units = {"time": None, "length": "Angstrom"}
 
     @staticmethod
     def _format_hint(thing):
-        """Can this reader read *thing*?"""
-        try:
-            from rdkit import Chem
-        except ImportError:
-            # if we can't import rdkit, it's probably not rdkit
-            return False
-        return isinstance(thing, Chem.Mol)
+        pass
 
     def __init__(self, filename, **kwargs):
         """Read coordinates from an RDKit molecule.
@@ -176,149 +71,6 @@ class RDKitReader(memory.MemoryReader):
 
 
 class RDKitConverter(base.ConverterBase):
-    """Convert MDAnalysis :class:`~MDAnalysis.core.groups.AtomGroup` or
-    :class:`~MDAnalysis.core.universe.Universe` to RDKit
-    :class:`~rdkit.Chem.rdchem.Mol`
-
-    MDanalysis attributes are stored in each RDKit
-    :class:`~rdkit.Chem.rdchem.Atom` of the resulting molecule in two different
-    ways:
-
-    * in an :class:`~rdkit.Chem.rdchem.AtomPDBResidueInfo` object available
-      through the :meth:`~rdkit.Chem.rdchem.Atom.GetMonomerInfo` method if it's
-      an attribute that is typically found in a PDB file,
-    * directly as an atom property available through the
-      :meth:`~rdkit.Chem.rdchem.Atom.GetProp` methods for the others.
-
-    Supported attributes:
-
-    +-----------------------+-------------------------------------------+
-    | MDAnalysis attribute  | RDKit                                     |
-    +=======================+===========================================+
-    | altLocs               | atom.GetMonomerInfo().GetAltLoc()         |
-    +-----------------------+-------------------------------------------+
-    | chainIDs              | atom.GetMonomerInfo().GetChainId()        |
-    +-----------------------+-------------------------------------------+
-    | icodes                | atom.GetMonomerInfo().GetInsertionCode()  |
-    +-----------------------+-------------------------------------------+
-    | names                 | atom.GetMonomerInfo().GetName()           |
-    |                       | atom.GetProp("_MDAnalysis_name")          |
-    +-----------------------+-------------------------------------------+
-    | occupancies           | atom.GetMonomerInfo().GetOccupancy()      |
-    +-----------------------+-------------------------------------------+
-    | resnames              | atom.GetMonomerInfo().GetResidueName()    |
-    +-----------------------+-------------------------------------------+
-    | resids                | atom.GetMonomerInfo().GetResidueNumber()  |
-    +-----------------------+-------------------------------------------+
-    | segindices            | atom.GetMonomerInfo().GetSegmentNumber()  |
-    +-----------------------+-------------------------------------------+
-    | tempfactors           | atom.GetMonomerInfo().GetTempFactor()     |
-    +-----------------------+-------------------------------------------+
-    | charges               | atom.GetDoubleProp("_MDAnalysis_charge")  |
-    +-----------------------+-------------------------------------------+
-    | indices               | atom.GetIntProp("_MDAnalysis_index")      |
-    +-----------------------+-------------------------------------------+
-    | segids                | atom.GetProp("_MDAnalysis_segid")         |
-    +-----------------------+-------------------------------------------+
-    | types                 | atom.GetProp("_MDAnalysis_type")          |
-    +-----------------------+-------------------------------------------+
-
-    Example
-    -------
-
-    To access MDAnalysis properties::
-
-        >>> import MDAnalysis as mda
-        >>> from MDAnalysis.tests.datafiles import PDB_full
-        >>> u = mda.Universe(PDB_full)
-        >>> mol = u.select_atoms('resname DMS').convert_to('RDKIT')
-        >>> mol.GetAtomWithIdx(0).GetMonomerInfo().GetResidueName()
-        'DMS'
-
-    To create a molecule for each frame of a trajectory::
-
-        from MDAnalysisTests.datafiles import PSF, DCD
-        from rdkit.Chem.Descriptors3D import Asphericity
-
-        u = mda.Universe(PSF, DCD, to_guess=['elements'])
-        ag = u.select_atoms("resid 1-10")
-
-        for ts in u.trajectory:
-            mol = ag.convert_to("RDKIT")
-            x = Asphericity(mol)
-
-
-    Notes
-    -----
-
-    The converter requires the :class:`~MDAnalysis.core.topologyattrs.Elements`
-    attribute to be present in the topology, else it will fail.
-
-    It also requires the `bonds` attribute, although they will be automatically
-    guessed if not present.
-
-    Hydrogens should be explicit in the topology file. If this is not the case,
-    use the parameter ``implicit_hydrogens=True`` when using the converter to
-    allow implicit hydrogens, and ``inferrer=None`` to disable inferring bond
-    orders and charges. You can also pass your own callable function to
-    ``inferrer`` to assign bond orders and charges as you see fit::
-
-        >>> from rdkit import Chem
-        >>> from rdkit.Chem.AllChem import AssignBondOrdersFromTemplate
-        >>> template = Chem.MolFromSmiles("NC(Cc1ccccc1)C(=O)O")
-        >>> def infer_from_template(mol: Chem.Mol) -> Chem.Mol:
-        ...     return AssignBondOrdersFromTemplate(template, mol)
-        >>> mol = u.atoms.convert_to.rdkit(inferrer=infer_from_template)
-
-
-    Note that all builtin inferrer functions can be found in the
-    :mod:`RDKitInferring` module.
-
-    Since one of the main use case of the converter is converting trajectories
-    and not just a topology, creating a new molecule from scratch for every
-    frame would be too slow so the converter uses a caching system. The cache
-    only stores the 2 most recent AtomGroups that were converted, and is
-    sensitive to the arguments that were passed to the converter. The number of
-    objects cached can be changed with the function
-    :func:`set_converter_cache_size`. However, ``ag.convert_to("RDKIT")``
-    followed by ``ag.convert_to("RDKIT", implicit_hydrogens=False)`` will not
-    use the cache since the arguments given are different. You can pass a
-    ``cache=False`` argument to the converter to bypass the caching system.
-
-    The ``_MDAnalysis_index`` property of the resulting molecule corresponds
-    to the index of the specific :class:`~MDAnalysis.core.groups.AtomGroup`
-    that was converted, which may not always match the ``index`` property.
-
-    To get a better understanding of how the converter works under the hood,
-    please refer to the following RDKit UGM presentation:
-
-    * `Video (4:55 to 8:05) <https://youtu.be/5b5wYmK4URU>`__
-    * `Slides <https://github.com/rdkit/UGM_2020/blob/master/Presentations/C%C3%A9dricBouysset_From_RDKit_to_the_Universe.pdf>`__
-
-    There are some molecules containing specific patterns that the default
-    inferrer cannot currently tackle correctly. See
-    `Issue #3339 <https://github.com/MDAnalysis/mdanalysis/issues/3339>`__ for
-    more info.
-
-    .. versionadded:: 2.0.0
-
-    .. versionchanged:: 2.2.0
-        Improved the accuracy of the converter. Atoms in the resulting molecule
-        now follow the same order as in the AtomGroup. The output of
-        ``atom.GetMonomerInfo().GetName()`` now follows the guidelines for PDB
-        files while the original name is still available through
-        ``atom.GetProp("_MDAnalysis_name")``
-
-    .. versionchanged:: 2.10.0
-        Added ``inferrer`` to specify a callable that can transform the
-        molecule (this operation is cached).
-
-    .. deprecated:: 2.10.0
-        Deprecated ``max_iter`` (moved to the inferrer class
-        :class:`~MDAnalysis.converters.RDKitInferring.MDAnalysisInferrer`) and
-        deprecated ``NoImplicit`` in favor of ``implicit_hydrogens``.
-
-    """
 
     lib = "RDKIT"
     units = {"time": None, "length": "Angstrom"}
@@ -375,7 +127,6 @@ class RDKitConverter(base.ConverterBase):
                 "`conda install -c conda-forge rdkit` or `pip install rdkit`"
             ) from None
         try:
-            # make sure to use atoms (Issue 46)
             ag = obj.atoms
         except AttributeError:
             raise TypeError(
@@ -400,11 +151,9 @@ class RDKitConverter(base.ConverterBase):
                 DeprecationWarning,
             )
             implicit_hydrogens = not NoImplicit
-            # backwards compatibility
             if implicit_hydrogens:
                 inferrer = None
 
-        # parameters passed to atomgroup_to_mol
         params = dict(
             implicit_hydrogens=implicit_hydrogens,
             force=force,
@@ -416,7 +165,6 @@ class RDKitConverter(base.ConverterBase):
         else:
             mol = atomgroup_to_mol.__wrapped__(ag, **params)
 
-        # add a conformer for the current Timestep
         if hasattr(ag, "positions"):
             if np.isnan(ag.positions).any() or np.allclose(
                 ag.positions, 0.0, rtol=0.0, atol=1e-12
@@ -427,14 +175,12 @@ class RDKitConverter(base.ConverterBase):
                     "assigned"
                 )
             else:
-                # assign coordinates
                 conf = Chem.Conformer(mol.GetNumAtoms())
                 for atom in mol.GetAtoms():
                     idx = atom.GetIdx()
                     xyz = ag.positions[idx].astype(float)
                     conf.SetAtomPosition(idx, xyz)
                 mol.AddConformer(conf)
-                # assign R/S to atoms and Z/E to bonds
                 Chem.AssignStereochemistryFrom3D(mol)
                 Chem.SetDoubleBondNeighborDirections(mol)
 
@@ -518,13 +264,11 @@ def atomgroup_to_mol(
             DeprecationWarning,
         )
         implicit_hydrogens = not NoImplicit
-        # backwards compatibility
         if implicit_hydrogens:
             inferrer = None
     if kwargs:
         raise ValueError(f"Found unexpected arguments: {kwargs}.")
 
-    # attributes accepted in PDBResidueInfo object
     pdb_attrs = {}
     for attr in RDATTRIBUTES:
         if hasattr(ag, attr):
@@ -547,25 +291,19 @@ def atomgroup_to_mol(
 
     mol = Chem.RWMol()
     NoImplicit = not implicit_hydrogens
-    # map index in universe to index in mol
     atom_mapper = {}
 
     for i, (atom, element) in enumerate(zip(ag, elements)):
-        # create atom
         rdatom = Chem.Atom(element.capitalize())
-        # enable/disable adding implicit H to the molecule
         rdatom.SetNoImplicit(NoImplicit)
-        # add PDB-like properties
         mi = Chem.AtomPDBResidueInfo()
         for attr, values in pdb_attrs.items():
             _add_mda_attr_to_rdkit(attr, values[i], mi, get_resname(i))
         rdatom.SetMonomerInfo(mi)
-        # other properties
         for attr, values in other_attrs.items():
             attr = f"_MDAnalysis_{_TOPOLOGY_ATTRS[attr].singular}"
             _set_atom_property(rdatom, attr, values[i])
         _set_atom_property(rdatom, "_MDAnalysis_index", i)
-        # add atom
         index = mol.AddAtom(rdatom)
         atom_mapper[atom.ix] = index
 
@@ -589,24 +327,13 @@ def atomgroup_to_mol(
     mol.UpdatePropertyCache(strict=False)
 
     if inferrer is not None:
-        # infer bond orders and formal charges
         mol = inferrer(mol)
 
     return mol
 
 
 def set_converter_cache_size(maxsize):
-    """Set the maximum cache size of the RDKit converter
-
-    Parameters
-    ----------
-    maxsize : int or None
-        If int, the cache will only keep the ``maxsize`` most recent
-        conversions in memory. Using ``maxsize=None`` will remove all limits
-        to the cache size, i.e. everything is cached.
-    """
-    global atomgroup_to_mol  # pylint: disable=global-statement
-    atomgroup_to_mol = lru_cache(maxsize=maxsize)(atomgroup_to_mol.__wrapped__)
+    pass
 
 
 def _add_mda_attr_to_rdkit(attr, value, mi, resname=""):
@@ -625,35 +352,22 @@ def _add_mda_attr_to_rdkit(attr, value, mi, resname=""):
         Residue name of the atom, if available
     """
     if isinstance(value, np.generic):
-        # convert numpy types to python standard types
         value = value.item()
     if attr == "names":
-        # RDKit needs the name to be properly formatted for a PDB file
         value = _deduce_PDB_atom_name(value, resname)
 
-    # set attribute value in RDKit MonomerInfo
     rdattr = RDATTRIBUTES[attr]
     getattr(mi, f"Set{rdattr}")(value)
 
 
-def _set_str_prop(atom, attr, value):
-    atom.SetProp(attr, value)
 
 
-def _set_float_prop(atom, attr, value):
-    atom.SetDoubleProp(attr, value)
 
 
-def _set_np_float_prop(atom, attr, value):
-    atom.SetDoubleProp(attr, float(value))
 
 
-def _set_int_prop(atom, attr, value):
-    atom.SetIntProp(attr, value)
 
 
-def _set_np_int_prop(atom, attr, value):
-    atom.SetIntProp(attr, int(value))
 
 
 def _ignore_prop(atom, attr, value):

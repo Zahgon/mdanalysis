@@ -1,25 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 import numbers
 from multiprocessing.sharedctypes import SynchronizedArray
 from multiprocessing import Process, Manager
@@ -32,14 +10,6 @@ from ...coordinates.memory import MemoryReader
 
 
 class TriangularMatrix(object):
-    """Triangular matrix class. This class is designed to provide a
-    memory-efficient representation of a triangular matrix that still behaves
-    as a square symmetric one. The class wraps a numpy.array object,
-    in which data are memorized in row-major order. It also has few additional
-    facilities to conveniently load/write a matrix from/to file. It can be
-    accessed using the [] and () operators, similarly to a normal numpy array.
-
-    """
 
     def __init__(self, size, metadata=None, loadfile=None):
         """Class constructor.
@@ -93,12 +63,7 @@ class TriangularMatrix(object):
         self._elements[x * (x + 1) // 2 + y] = val
 
     def as_array(self):
-        """Return standard numpy array equivalent"""
-        # pylint: disable=unsubscriptable-object
-        a = np.zeros((self.size, self.size))
-        a[np.tril_indices(self.size)] = self._elements
-        a[np.triu_indices(self.size)] = a.T[np.triu_indices(self.size)]
-        return a
+        pass
 
     def savez(self, fname):
         """Save matrix in the npz compressed numpy format. Save metadata and
@@ -191,29 +156,6 @@ class TriangularMatrix(object):
 
 
 class ParallelCalculation(object):
-    r"""
-    Generic parallel calculation class. Can use arbitrary functions,
-    arguments to functions and kwargs to functions.
-
-    Attributes
-    ----------
-    n_jobs : int
-        Number of cores to be used for parallel calculation. If -1 use all
-        available cores.
-    function : callable object
-        Function to be run in parallel.
-    args : list of tuples
-        Each tuple contains the arguments that will be passed to
-        function(). This means that a call to function() is performed for
-        each tuple. function is called as function(\*args, \*\*kwargs). Runs
-        are distributed on the requested numbers of cores.
-    kwargs : list of dicts
-        Each tuple contains the named arguments that will be passed to
-        function, similarly as described for the args attribute.
-    nruns : int
-        Number of runs to be performed. Must be equal to len(args) and
-        len(kwargs).
-    """
 
     def __init__(self, n_jobs, function, args=None, kwargs=None):
         """
@@ -232,7 +174,6 @@ class ParallelCalculation(object):
             class description.
         """
 
-        # args[i] should be a list of args, one for each run
         self.n_jobs = n_jobs
         if self.n_jobs == -1:
             self.n_jobs = cpu_count()
@@ -245,12 +186,10 @@ class ParallelCalculation(object):
                 len(args) // len(self.functions)
             )
 
-        # Arguments should be present
         if args is None:
             args = []
         self.args = args
 
-        # If kwargs are not present, use empty dicts
         if kwargs:
             self.kwargs = kwargs
         else:
@@ -259,29 +198,7 @@ class ParallelCalculation(object):
         self.nruns = len(args)
 
     def worker(self, q, results):
-        """
-        Generic worker. Will run function with the prescribed args and kwargs.
-
-        Parameters
-        ----------
-
-        q : multiprocessing.Manager.Queue object
-                work queue, from which the worker fetches arguments and
-                messages
-
-        results : multiprocessing.Manager.Queue object
-                results queue, where results are put after each calculation is
-                finished
-
-        """
-        while True:
-            i = q.get()
-            if i == "STOP":
-                return
-
-            results.put(
-                (i, self.functions[i](*self.args[i], **self.kwargs[i]))
-            )
+        pass
 
     def run(self):
         r"""

@@ -1,70 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-PDB Topology Parser
-=========================================================================
-
-This topology parser uses a standard PDB file to build a minimum
-internal structure representation (list of atoms).
-
-The topology reader reads a PDB file line by line and ignores atom
-numbers but only reads residue numbers up to 9,999 correctly. If you
-have systems containing at least 10,000 residues then you need to use
-a different file format (e.g. the "extended" PDB, *XPDB* format, see
-:mod:`~MDAnalysis.topology.ExtendedPDBParser`) that can handle residue
-numbers up to 99,999.
-
-.. note::
-
-    Atomtypes will be created from elements if they are present and valid.
-    Otherwise, they will be guessed on Universe creation.
-    By default, masses will also be guessed on Universe creation.
-    This may change in release 3.0.
-    See :ref:`Guessers` for more information.
-
-
-.. Note::
-
-   The parser processes atoms and their names.
-   Partial charges are not set. Elements are parsed if they are
-   valid. If partially missing or incorrect, empty records are assigned.
-
-See Also
---------
-* :mod:`MDAnalysis.topology.ExtendedPDBParser`
-* :class:`MDAnalysis.coordinates.PDB.PDBReader`
-* :class:`MDAnalysis.core.universe.Universe`
-
-
-Classes
--------
-
-.. autoclass:: PDBParser
-   :members:
-   :inherited-members:
-
-"""
 import numpy as np
 import warnings
 import logging
@@ -92,7 +26,6 @@ from ..core.topologyattrs import (
     FormalCharges,
 )
 
-# Set up a logger for the PDBParser
 logger = logging.getLogger("MDAnalysis.topology.PDBParser")
 
 
@@ -163,60 +96,6 @@ def hy36decode(width, s):
 
 
 class PDBParser(TopologyReaderBase):
-    """Parser that obtains a list of atoms from a standard PDB file.
-
-    Creates the following Attributes (if present):
-     - names
-     - chainids
-     - tempfactors
-     - occupancies
-     - record_types (ATOM/HETATM)
-     - resids
-     - resnames
-     - segids
-     - elements
-     - bonds
-     - formalcharges
-
-    Note that `PDBParser` accepts an optional keyword argument
-    ``force_chainids_to_segids``. If set to ``True``, the chain IDs (even if
-    empty values are in the chain ID column in the file) will forcibly be used
-    instead of the segment IDs for creating segments.
-
-    See Also
-    --------
-    :class:`MDAnalysis.coordinates.PDB.PDBReader`
-
-
-    .. versionadded:: 0.8
-    .. versionchanged:: 0.18.0
-       Added parsing of Record types
-    .. versionchanged:: 1.0.0
-       Added parsing of valid Elements
-    .. versionchanged:: 2.0.0
-       Bonds attribute is not added if no bonds are present in PDB file.
-       If elements are invalid or partially missing, empty elements records
-       are now assigned (Issue #2422).
-       Aliased ``bfactors`` topologyattribute to ``tempfactors``.
-       ``bfactors`` is deprecated and will be removed in 3.0 (Issue #1901)
-    .. versionchanged:: 2.3.0
-       Formal charges are now read from PDB files if present. No formalcharge
-       attribute is created if no formal charges are present in the PDB file.
-       Any formal charges not set are assumed to have a value of 0.
-       Raise `UserWarning` instead `RuntimeError`
-       when CONECT records are corrupt.
-    .. versionchanged:: 2.5.0
-       Formal charges will not be populated if an unknown entry is encountered,
-       instead a UserWarning is emitted.
-    .. versionchanged:: 2.8.0
-        Removed type and mass guessing (attributes guessing takes place now
-        through universe.guess_TopologyAttrs() API).
-    .. versionchanged:: 2.10.0
-        segID is read from 73-76 instead of 67-76 and added the
-        `force_chainids_to_segids` keyword argument. Some infos in logger will
-        be generated if the segids is not present or if the chainids are not
-        completely equal to segids.
-    """
     format = ['PDB', 'ENT']
 
     def parse(self, **kwargs):
@@ -237,7 +116,6 @@ class PDBParser(TopologyReaderBase):
             warnings.warn("CONECT records was corrupt, "
                           "bonds will not be parsed")
         else:
-            # Issue 2832: don't append Bonds if there are no bonds
             if bonds:
                 top.add_TopologyAttr(bonds)
 
@@ -280,7 +158,6 @@ class PDBParser(TopologyReaderBase):
                     try:
                         serial = hy36decode(5, line[6:11])
                     except ValueError:
-                        # serial can become '***' when they get too high
                         self._wrapped_serials = True
                         serial = last_wrapped_serial
                         last_wrapped_serial += 1
@@ -294,14 +171,11 @@ class PDBParser(TopologyReaderBase):
                 elements.append(line[76:78].strip())
                 formalcharges.append(line[78:80].strip())
 
-                # Resids are optional
                 try:
                     if self.format == "XPDB":  # fugly but keeps code DRY
-                        # extended non-standard format used by VMD
                         resid = int(line[22:27])
                     else:
                         resid = int(line[22:26])
-                        # Wrapping
                         while resid - resid_prev < -5000:
                             resid += 10000
                         resid_prev = resid
@@ -318,22 +192,18 @@ class PDBParser(TopologyReaderBase):
 
                 segids.append(line[72:76].strip())
 
-        # Warn about wrapped serials
         if self._wrapped_serials:
             warnings.warn("Serial numbers went over 100,000.  "
                           "Higher serials have been guessed")
 
-        # If segids is not equal to chainids, warn the user
         if any([a != b for a, b in zip(segids, chainids)]):
             logger.debug("Segment IDs and Chain IDs are not completely equal.")
 
-        # If segids not present, try to use chainids
         if not any(segids):
             logger.info("Setting segids from chainIDs because no segids "
                         "found in the PDB file.")
             segids = chainids
 
-        # If force_chainids_to_segids is set, use chainids as segids
         if kwargs.get("force_chainids_to_segids", False):
             logger.info("force_chainids_to_segids is set. "
                         "Using chain IDs as segment IDs.")
@@ -342,7 +212,6 @@ class PDBParser(TopologyReaderBase):
         n_atoms = len(serials)
 
         attrs = []
-        # Make Atom TopologyAttrs
         for vals, Attr, dtype in (
                 (names, Atomnames, object),
                 (altlocs, AltLocs, object),
@@ -353,9 +222,7 @@ class PDBParser(TopologyReaderBase):
                 (occupancies, Occupancies, np.float32),
         ):
             attrs.append(Attr(np.array(vals, dtype=dtype)))
-        # OPT: We do this check twice, maybe could refactor to avoid this
         if any(elements):
-            # Feed atomtypes as raw element column, but validate elements
             atomtypes = elements
             attrs.append(Atomtypes(np.array(elements, dtype=object)))
 
@@ -383,10 +250,6 @@ class PDBParser(TopologyReaderBase):
                 for i, entry in enumerate(formalcharges):
                     if not entry == '':
                         if entry == '0':
-                            # Technically a lack of charge shouldn't be in the
-                            # PDB but MDA has a few files that specifically
-                            # have 0 entries, indicating that some folks
-                            # interpret 0 as an allowed entry
                             formalcharges[i] = 0
                         elif ('+' in entry) or ('-' in entry):
                             formalcharges[i] = int(entry[::-1])
@@ -403,7 +266,6 @@ class PDBParser(TopologyReaderBase):
             else:
                 attrs.append(FormalCharges(np.array(formalcharges, dtype=int)))
 
-        # Residue level stuff from here
         resids = np.array(resids, dtype=np.int32)
         resnames = np.array(resnames, dtype=object)
         if self.format == 'XPDB':  # XPDB doesn't have icodes
@@ -442,20 +304,12 @@ class PDBParser(TopologyReaderBase):
         return top
 
     def _parsebonds(self, serials):
-        # Could optimise this by saving lines in the main loop
-        # then doing post processing after all Atoms have been read
-        # ie do one pass through the file only
-        # Problem is that in multiframe PDB, the CONECT is at end of file,
-        # so the "break" call happens before bonds are reached.
 
-        # If the serials wrapped, this won't work
         if self._wrapped_serials:
             warnings.warn("Invalid atom serials were present, bonds will not"
                           " be parsed")
             raise AttributeError  # gets caught in parse
 
-        # Mapping between the atom array indicies a.index and atom ids
-        # (serial) in the original PDB file
         mapping = dict((s, i) for i, s in enumerate(serials))
 
         bonds = set()
@@ -467,8 +321,6 @@ class PDBParser(TopologyReaderBase):
                     try:
                         bond = tuple([mapping[atom], mapping[a]])
                     except KeyError:
-                        # Bonds to TER records have no mapping
-                        # Ignore these as they are not real atoms
                         warnings.warn(
                             "PDB file contained CONECT record to TER entry. "
                             "These are not included in bonds.")
@@ -508,7 +360,6 @@ def _parse_conect(conect):
             raise RuntimeError("Bond atoms aren't aligned proberly for CONECT "
                                "record: {}".format(conect))
     except ZeroDivisionError:
-        # Conect record with only one entry (CONECT A\n)
         warnings.warn("Found CONECT record with single entry, ignoring this")
         return atom_id, []  # return empty list to allow iteration over nothing
 

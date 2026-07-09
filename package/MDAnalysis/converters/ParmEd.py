@@ -1,82 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""ParmEd structure I/O --- :mod:`MDAnalysis.converters.ParmEd`
-================================================================
-
-Read coordinates data from a `ParmEd <https://parmed.github.io/ParmEd/html>`_ :class:`parmed.structure.Structure`
-with :class:`ParmEdReader` into a MDAnalysis Universe. Convert it back to a
-:class:`parmed.structure.Structure` with :class:`ParmEdConverter`.
-
-Example
--------
-
-ParmEd has some neat functions. One such is `HMassRepartition`_.
-This function changes the mass of the hydrogens in your system to your desired
-value. It then adjusts the mass of the atom to which it is bonded by the same
-amount, so that the total mass is unchanged. ::
-
-    >>> import MDAnalysis as mda
-    >>> from MDAnalysis.tests.datafiles import PRM
-    >>> u = mda.Universe(PRM)
-    >>> u.atoms.masses[:10]
-    array([14.01 ,  1.008,  1.008,  1.008, 12.01 ,  1.008, 12.01 ,  1.008,
-        1.008,  1.008])
-
-We can convert our universe to a ParmEd structure to change our hydrogen
-masses. ::
-
-    >>> import parmed.tools as pmt
-    >>> parm = u.atoms.convert_to('PARMED')
-    >>> hmass = pmt.HMassRepartition(parm, 5)  # convert to 5 daltons
-    >>> hmass.execute()
-
-We can then convert it back to an MDAnalysis Universe for further analysis. ::
-
-    >>> u2 = mda.Universe(parm)
-    >>> u2.atoms.masses[:10]
-    array([2.03399992, 5.        , 5.        , 5.        , 8.01799965,
-       5.        , 0.034     , 5.        , 5.        , 5.        ])
-
-.. _`HMassRepartition`: http://parmed.github.io/ParmEd/html/parmed.html#hmassrepartition
-
-
-
-Classes
--------
-
-.. autoclass:: ParmEdReader
-   :members:
-
-.. autoclass:: ParmEdConverter
-   :members:
-
-
-.. versionchanged:: 2.0.0
-   The ParmEdReader and ParmEdConverter classes were moved from :mod:`~MDAnalysis.coordinates`
-   to :mod:`~MDAnalysis.converters`
-
-"""
 import functools
 import itertools
 import warnings
@@ -91,26 +13,14 @@ from ..exceptions import NoDataError
 
 
 class ParmEdReader(SingleFrameReaderBase):
-    """Coordinate reader for ParmEd."""
 
     format = "PARMED"
 
-    # Structure.coordinates always in Angstrom
     units = {"time": None, "length": "Angstrom"}
 
     @staticmethod
     def _format_hint(thing):
-        """Can this reader read *thing*?
-
-        .. versionadded:: 1.0.0
-        """
-        try:
-            import parmed as pmd
-        except ImportError:
-            # if we can't import parmed, it's probably not parmed
-            return False
-        else:
-            return isinstance(thing, pmd.Structure)
+        pass
 
     def _read_first_frame(self):
         self.n_atoms = len(self.filename.atoms)
@@ -120,7 +30,6 @@ class ParmEdReader(SingleFrameReaderBase):
         if self.filename.coordinates is not None:
             ts._pos = self.filename.coordinates
 
-        # optional field
         ts.dimensions = self.filename.box
 
         ts.frame = 0
@@ -142,22 +51,6 @@ def get_indices_from_subset(i, atomgroup=None, universe=None):
 
 
 class ParmEdConverter(base.ConverterBase):
-    """Convert MDAnalysis AtomGroup or Universe to ParmEd :class:`~parmed.structure.Structure`.
-
-    Example
-    -------
-
-    .. code-block:: python
-
-        import parmed as pmd
-        import MDAnalysis as mda
-        from MDAnalysis.tests.datafiles import GRO
-        pgro = pmd.load_file(GRO)
-        mgro = mda.Universe(pgro)
-        parmed_subset = mgro.select_atoms('resname SOL').convert_to('PARMED')
-
-
-    """
 
     lib = "PARMED"
     units = {"time": None, "length": "Angstrom"}
@@ -179,12 +72,10 @@ class ParmEdConverter(base.ConverterBase):
             )
             raise ImportError(errmsg)
         try:
-            # make sure to use atoms (Issue 46)
             ag_or_ts = obj.atoms
         except AttributeError:
             raise TypeError("No atoms found in obj argument") from None
 
-        # Check for topology information
         missing_topology = []
         try:
             names = ag_or_ts.names
@@ -299,7 +190,6 @@ class ParmEdConverter(base.ConverterBase):
         else:
             get_atom_indices = lambda x: x
 
-        # bonds
         try:
             params = ag_or_ts.intra_bonds
         except AttributeError:
@@ -326,7 +216,6 @@ class ParmEdConverter(base.ConverterBase):
                         struct.bond_types.append(bond.type)
                         bond.type.list = struct.bond_types
 
-        # dihedrals
         try:
             params = ag_or_ts.dihedrals.atomgroup_intersection(
                 ag_or_ts, strict=True

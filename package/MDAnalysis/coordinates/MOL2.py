@@ -1,131 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""MOL2 file format --- :mod:`MDAnalysis.coordinates.MOL2`
-========================================================
-
-Classes to work with Tripos_ molecule structure format (MOL2_) coordinate and
-topology files. Used, for instance, by the DOCK_ docking code.
-
-
-Example for working with mol2 files
------------------------------------
-
-To open a mol2, remove all hydrogens and save as a new file, use the following::
-
-  u = Universe("Molecule.mol2")
-  gr = u.select_atoms("not name H*")
-  print(len(u.atoms), len(gr))
-  gr.write("Molecule_noh.mol2")
-
-.. _MOL2: http://www.tripos.com/data/support/mol2.pdf
-.. _Tripos: http://www.tripos.com/
-.. _DOCK: http://dock.compbio.ucsf.edu/
-
-
-See Also
---------
-
-rdkit: rdkit_ is an open source cheminformatics toolkit with more mol2
-       functionality
-
-
-.. _rdkit: http://www.rdkit.org/docs/GettingStartedInPython.html
-
-
-Classes
--------
-
-.. autoclass:: MOL2Reader
-   :members:
-
-.. autoclass:: MOL2Writer
-   :members:
-
-
-Notes
------
-
-* The MDAnalysis :class:`MOL2Reader` and :class:`MOL2Writer` only handle the
-  MOLECULE, SUBSTRUCTURE, ATOM, and BOND record types. Other records are not
-  currently read or preserved on writing.
-* The MDAnalysis :class:`MOL2Reader` reads unit cell dimensions from the
-  @<TRIPOS>CRYSIN record. The space group and setting information (the 7th
-  and 8th fields) are currently ignored. The unit cell is interpreted in the
-  common crystallographic convention with box vector **a** parallel to the x-axis,
-  **b** in the xy-plane, and **c** having a positive z-component.
-
-
-MOL2 format notes
------------------
-
-* MOL2 Format Specification:  (http://www.tripos.com/data/support/mol2.pdf)
-* Example file (http://www.tripos.com/mol2/mol2_format3.html)::
-
-    #    Name: benzene
-    #    Creating user name: tom
-    #    Creation time: Wed Dec 28 00:18:30 1988
-
-    #    Modifying user name: tom
-    #    Modification time: Wed Dec 28 00:18:30 1988
-
-    @<TRIPOS>MOLECULE
-    benzene
-    12 12 1  0   0
-    SMALL
-    NO_CHARGES
-
-
-    @<TRIPOS>ATOM
-    1   C1  1.207   2.091   0.000   C.ar    1   BENZENE 0.000
-    2   C2  2.414   1.394   0.000   C.ar    1   BENZENE 0.000
-    3   C3  2.414   0.000   0.000   C.ar    1   BENZENE 0.000
-    4   C4  1.207   -0.697  0.000   C.ar    1   BENZENE 0.000
-    5   C5  0.000   0.000   0.000   C.ar    1   BENZENE 0.000
-    6   C6  0.000   1.394   0.000   C.ar    1   BENZENE 0.000
-    7   H1  1.207   3.175   0.000   H   1   BENZENE 0.000
-    8   H2  3.353   1.936   0.000   H   1   BENZENE 0.000
-    9   H3  3.353   -0.542  0.000   H   1   BENZENE 0.000
-    10  H4  1.207   -1.781  0.000   H   1   BENZENE 0.000
-    11  H5  -0.939  -0.542  0.000   H   1   BENZENE 0.000
-    12  H6  -0.939  1.936   0.000   H   1   BENZENE 0.000
-    @<TRIPOS>BOND
-    1   1   2   ar
-    2   1   6   ar
-    3   2   3   ar
-    4   3   4   ar
-    5   4   5   ar
-    6   5   6   ar
-    7   1   7   1
-    8   2   8   1
-    9   3   9   1
-    10  4   10  1
-    11  5   11  1
-    12  6   12  1
-   @<TRIPOS>SUBSTRUCTURE
-    1   BENZENE 1   PERM    0   ****    ****    0   ROOT
-
-"""
 import numpy as np
 
 from . import base
@@ -134,20 +7,6 @@ from MDAnalysis.lib.util import store_init_arguments
 
 
 class MOL2Reader(base.ReaderBase):
-    """Reader for MOL2 structure format.
-
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based.
-       MOL2 now reuses the same Timestep object for every frame,
-       previously created a new instance of Timestep each frame.
-    .. versionchanged:: 0.20.0
-       Allows for comments at top of file.
-       Ignores status bit strings
-    .. versionchanged:: 2.0.0
-       Bonds attribute is not added if no bonds are present in MOL2 file
-    .. versionchanged:: 2.2.0
-       Read MOL2 files with optional columns omitted.
-    """
 
     format = "MOL2"
     units = {"time": None, "length": "Angstrom"}
@@ -170,7 +29,6 @@ class MOL2Reader(base.ReaderBase):
 
         with util.openany(filename) as f:
             for i, line in enumerate(f):
-                # found new molecules
                 if "@<TRIPOS>MOLECULE" in line:
                     blocks.append({"start_line": i, "lines": []})
                 if len(blocks):
@@ -204,7 +62,6 @@ class MOL2Reader(base.ReaderBase):
                 "".format(block["start_line"])
             )
         elif self.n_atoms is None:
-            # First time round, remember the number of atoms
             self.n_atoms = len(atom_lines)
         elif len(atom_lines) != self.n_atoms:
             raise ValueError(
@@ -218,7 +75,6 @@ class MOL2Reader(base.ReaderBase):
         for i, a in enumerate(atom_lines):
             aid, name, x, y, z, atom_type = a.split()[:6]
 
-            # x, y, z = float(x), float(y), float(z)
             coords[i, :] = x, y, z
 
         return sections, coords
@@ -227,7 +83,6 @@ class MOL2Reader(base.ReaderBase):
         if ts is None:
             ts = self.ts
         else:
-            # TODO: cleanup _read_frame() to use a "free" Timestep
             raise NotImplementedError("MOL2Reader cannot assign to a timestep")
         frame = self.frame + 1
         return self._read_frame(frame)
@@ -257,47 +112,16 @@ class MOL2Reader(base.ReaderBase):
         self.ts.positions = np.array(coords, dtype=np.float32)
 
         if self.convert_units:
-            # in-place !
             self.convert_pos_from_native(self.ts._pos)
         self.ts.frame = frame
 
         return self.ts
 
     def _reopen(self):
-        # Make frame think it's before start, so calling next
-        # reads first frame
         self.ts.frame = -1
 
 
 class MOL2Writer(base.WriterBase):
-    """mol2 format writer
-
-    Write a file in the Tripos_ molecule structure format (MOL2_).
-
-    Note
-    ----
-    :class:`MOL2Writer` can only be used to write out previously loaded MOL2 files.
-    If you're trying to convert, for example, a PDB file to MOL you should
-    use other tools, like rdkit_.
-
-    Here is an example how to use rdkit_ to convert a PDB to MOL::
-
-      from rdkit import Chem
-      mol = Chem.MolFromPDBFile("molecule.pdb", removeHs=False)
-      Chem.MolToMolFile(mol, "molecule.mol" )
-
-    MOL2 writer is currently not available for rdkit master. It requires SYBYL
-    atomtype generation.
-    See page 7 for list of SYBYL atomtypes
-    (http://tripos.com/tripos_resources/fileroot/pdfs/mol2_format2.pdf).
-
-
-    .. _rdkit: http://www.rdkit.org/docs/GettingStartedInPython.html
-
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based
-
-    """
 
     format = "MOL2"
     multiframe = True
@@ -331,7 +155,6 @@ class MOL2Writer(base.WriterBase):
         ----------
         obj : AtomGroup or Universe
         """
-        # Issue 2717
         try:
             obj = obj.atoms
         except AttributeError:
@@ -347,13 +170,9 @@ class MOL2Writer(base.WriterBase):
             errmsg = "MOL2Writer cannot currently write non MOL2 data"
             raise NotImplementedError(errmsg) from None
 
-        # Need to remap atom indices to 1 based in this selection
         mapping = {a: i for i, a in enumerate(obj.atoms, start=1)}
 
-        # only write bonds if the Bonds attribute exists (Issue #3057)
         if hasattr(obj, "bonds"):
-            # Grab only bonds between atoms in the obj
-            # ie none that extend out of it
             bondgroup = obj.intra_bonds
             bonds = sorted((b[0], b[1], b.order) for b in bondgroup)
             bond_lines = ["@<TRIPOS>BOND"]
@@ -400,8 +219,6 @@ class MOL2Writer(base.WriterBase):
         check_sums = molecule[1].split()
         check_sums[0], check_sums[1] = str(len(obj.atoms)), str(len(bondgroup))
 
-        # prevent behavior change between repeated calls
-        # see gh-2678
         molecule_0_store = molecule[0]
         molecule_1_store = molecule[1]
 

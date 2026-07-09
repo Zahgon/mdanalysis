@@ -1,175 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-=================================================================================
-Ensemble Similarity Calculations --- :mod:`MDAnalysis.analysis.encore.similarity`
-=================================================================================
-
-:Author: Matteo Tiberti, Wouter Boomsma, Tone Bengtsen
-
-.. versionadded:: 0.16.0
-
-.. deprecated:: 2.8.0
-   This module is deprecated in favour of the 
-   MDAKit `mdaencore <https://mdanalysis.org/mdaencore/>`_ and will be removed
-   in MDAnalysis 3.0.0.
-
-The module contains implementations of similarity measures between protein
-ensembles described in :footcite:p:`LindorffLarsen2009`. The implementation and
-examples are described in :footcite:p:`Tiberti2015`.
-
-The module includes facilities for handling ensembles and trajectories through
-the :class:`Universe` class, performing clustering or dimensionality reduction
-of the ensemble space, estimating multivariate probability distributions from
-the input data, and more. ENCORE can be used to compare experimental and
-simulation-derived ensembles, as well as estimate the convergence of
-trajectories from time-dependent simulations.
-
-ENCORE includes three different methods for calculations of similarity measures
-between ensembles implemented in individual functions:
-
-+ **Harmonic Ensemble Similarity** : :func:`hes`
-+ **Clustering Ensemble Similarity** : :func:`ces`
-+ **Dimensional Reduction Ensemble Similarity** : :func:`dres`
-
-as well as two methods to evaluate the convergence of trajectories:
-
-+ **Clustering based convergence evaluation** : :func:`ces_convergence`
-+ **Dimensionality-reduction based convergence evaluation** : :func:`dres_convergence`
-
-When using this module in published work please cite :footcite:p:`Tiberti2015`.
-
-.. rubric:: References
-
-.. footbibliography::
-
-.. _Examples:
-Examples
-========
-
-The examples show how to use ENCORE to calculate a similarity measurement
-of two simple ensembles. The ensembles are obtained from the MDAnalysis
-test suite for two different simulations of the protein AdK.
-
-To calculate the Harmonic Ensemble Similarity (:func:`hes`)
-two ensemble objects are first created and then used for calculation:
-
-    >>> from MDAnalysis import Universe
-    >>> import MDAnalysis.analysis.encore as encore
-    >>> from MDAnalysis.tests.datafiles import PSF, DCD, DCD2
-    >>> ens1 = Universe(PSF, DCD)
-    >>> ens2 = Universe(PSF, DCD2)
-    >>> HES, details = encore.hes([ens1, ens2])
-    >>> print(HES)
-    [[       0.         38279540.04524205]
-     [38279540.04524205        0.        ]]
-
-HES can assume any non-negative value, i.e. no upper bound exists and the
-measurement can therefore be used as an absolute scale.
-
-The calculation of the Clustering Ensemble Similarity (:func:`ces`)
-is computationally more expensive. It is based on clustering algorithms that in
-turn require a similarity matrix between the frames the ensembles are made
-of. The similarity matrix is derived from a distance matrix (By default a RMSD
-matrix; a full RMSD matrix between each pairs of elements needs to be computed).
-The RMSD matrix is automatically calculated:
-
-    >>> from MDAnalysis import Universe
-    >>> import MDAnalysis.analysis.encore as encore
-    >>> from MDAnalysis.tests.datafiles import PSF, DCD, DCD2
-    >>> ens1 = Universe(PSF, DCD)
-    >>> ens2 = Universe(PSF, DCD2)
-    >>> CES, details = encore.ces([ens1, ens2])
-    >>> print(CES)
-    [[0.         0.68070702]
-     [0.68070702 0.        ]]
-
-The RMSD matrix can also be separately calculated to reuse it, e.g. for running
-CES with different parameters or running the
-Dimensional Reduction Ensemble Similarity (:func:`dres`) method.
-DRES is based on the estimation of the probability density in
-a dimensionally-reduced conformational space of the ensembles, obtained from
-the original space using either the Stochastic Proximity Embedding algorithm or
-the Principal Component Analysis.
-In the following example the dimensions are reduced to 3 using the
-RMSD matrix and the default SPE dimensional reduction method:
-
-    >>> from MDAnalysis import Universe
-    >>> import MDAnalysis.analysis.encore as encore
-    >>> from MDAnalysis.tests.datafiles import PSF, DCD, DCD2
-    >>> ens1 = Universe(PSF, DCD)
-    >>> ens2 = Universe(PSF, DCD2)
-    >>> rmsd_matrix = encore.get_distance_matrix(
-    ...                             encore.utils.merge_universes([ens1, ens2]))
-    >>> DRES,details = encore.dres([ens1, ens2],
-    ...                             distance_matrix = rmsd_matrix)
-
-The RMSD matrix can also be saved on disk with the option ``save_matrix``: ::
-
-    rmsd_matrix = encore.get_distance_matrix(
-                                    encore.utils.merge_universes([ens1, ens2]),
-                                    save_matrix="rmsd.npz")
-
-It can then be loaded and reused at a later time instead of being recalculated: ::
-
-    rmsd_matrix = encore.get_distance_matrix(
-                                    encore.utils.merge_universes([ens1, ens2]),
-                                    load_matrix="rmsd.npz")
-
-In addition to the quantitative similarity estimate, the dimensional reduction
-can easily be visualized, see the ``Example`` section in
-:mod:`MDAnalysis.analysis.encore.dimensionality_reduction.reduce_dimensionality`.
-Due to the stochastic nature of SPE, two identical ensembles will not
-necessarily result in an exactly 0 estimate of the similarity, but will be very
-close. For the same reason, calculating the similarity with the :func:`dres`
-twice will not result in necessarily identical values but rather two very close
-values.
-
-It should be noted that both in :func:`ces` and :func:`dres` the similarity is
-evaluated using the Jensen-Shannon divergence resulting in an upper bound of
-ln(2), which indicates no similarity between the ensembles and a lower bound
-of 0.0 signifying two identical ensembles. In contrast, the :func:`hes` function uses
-a symmetrized version of the Kullback-Leibler divergence, which is unbounded.
-
-
-Functions for ensemble comparisons
-==================================
-
-.. autofunction:: hes
-   :noindex:
-
-.. autofunction:: ces
-   :noindex:
-
-.. autofunction:: dres
-   :noindex:
-
-Function reference
-==================
-
-.. All functions are included via automodule :members:.
-
-"""
 import warnings
 import logging
 
@@ -200,7 +28,6 @@ from .covariance import (
 from .utils import merge_universes
 from .utils import trm_indices_diag, trm_indices_nodiag
 
-# Low boundary value for log() argument - ensure no nans
 EPSILON = 1e-15
 
 xlogy = np.vectorize(
@@ -232,7 +59,6 @@ def discrete_kullback_leibler_divergence(pA, pB):
     return np.sum(xlogy(pA, pA / pB))
 
 
-# discrete dJS
 def discrete_jensen_shannon_divergence(pA, pB):
     """Jensen-Shannon divergence between discrete probability distributions.
 
@@ -257,7 +83,6 @@ def discrete_jensen_shannon_divergence(pA, pB):
     )
 
 
-# calculate harmonic similarity
 def harmonic_ensemble_similarity(sigma1, sigma2, x1, x2):
     """
     Calculate the harmonic ensemble similarity measure
@@ -287,14 +112,11 @@ def harmonic_ensemble_similarity(sigma1, sigma2, x1, x2):
             harmonic similarity measure
     """
 
-    # Inverse covariance matrices
     sigma1_inv = np.linalg.pinv(sigma1)
     sigma2_inv = np.linalg.pinv(sigma2)
 
-    # Difference between average vectors
     d_avg = x1 - x2
 
-    # Distance measure
     trace = np.trace(
         np.dot(sigma1, sigma2_inv)
         + np.dot(sigma2, sigma1_inv)
@@ -364,7 +186,6 @@ def clustering_ensemble_similarity(
         ]
     )
 
-    # Exclude clusters which have 0 elements in both ensembles
     pA = tmpA[tmpA + tmpB > EPSILON]
     pB = tmpB[tmpA + tmpB > EPSILON]
 
@@ -433,7 +254,6 @@ def cumulative_clustering_ensemble_similarity(
     tmpA = np.array(ensA) / sizeA
     tmpB = np.array(ensB) / sizeB
 
-    # Exclude clusters which have 0 elements in both ensembles
     pA = tmpA[tmpA + tmpB > EPSILON]
     pB = tmpB[tmpA + tmpB > EPSILON]
 
@@ -490,11 +310,7 @@ def gen_kde_pdfs(embedded_space, ensemble_assignment, nensembles, nsamples):
         embedded_ensembles.append(this_embedded)
         kdes.append(scipy.stats.gaussian_kde(this_embedded))
 
-    # # Set number of samples
-    # if not nsamples:
-    #     nsamples = this_embedded.shape[1] * 10
 
-    # Resample according to probability distributions
     for this_kde in kdes:
         resamples.append(this_kde.resample(nsamples))
 
@@ -683,7 +499,6 @@ def cumulative_gen_kde_pdfs(
         embedded_ensembles.append(this_embedded)
         kdes.append(scipy.stats.gaussian_kde(this_embedded))
 
-    # Resample according to probability distributions
     for this_kde in kdes:
         resamples.append(this_kde.resample(nsamples))
 
@@ -693,36 +508,7 @@ def cumulative_gen_kde_pdfs(
 def write_output(
     matrix, base_fname=None, header="", suffix="", extension="dat"
 ):
-    """
-    Write output matrix with a nice format, to stdout and optionally a file.
-
-    Parameters
-    ----------
-
-    matrix : encore.utils.TriangularMatrix
-        Matrix containing the values to be printed
-
-    base_fname : str
-        Basic filename for output. If None, no files will be written, and
-        the matrix will be just printed on standard output
-
-    header : str
-        Text to be written just before the matrix
-
-    suffix : str
-        String to be concatenated to basename, in order to get the final
-        file name
-
-    extension : str
-        Extension for the output file
-
-    """
-
-    if base_fname is not None:
-        fname = base_fname + "-" + suffix + "." + extension
-    else:
-        fname = None
-    matrix.square_print(header=header, fname=fname)
+    pass
 
 
 def prepare_ensembles_for_convergence_increasing_window(
@@ -916,9 +702,6 @@ def hes(
     else:
         weights = [None for _ in range(len(ensembles))]
 
-    # Ensure in-memory trajectories either by calling align
-    # with in_memory=True or by directly calling transfer_to_memory
-    # on the universe.
     if align:
         for e, w in zip(ensembles, weights):
             mda.analysis.align.AlignTraj(
@@ -1000,20 +783,15 @@ def hes(
 
         return (avgs, stds)
 
-    # Calculate the parameters for the multivariate normal distribution
-    # of each ensemble
     values = np.zeros((out_matrix_eln, out_matrix_eln))
 
     for e, w in zip(ensembles, weights):
-        # Extract coordinates from each ensemble
         coordinates_system = e.trajectory.timeseries(
             e.select_atoms(select), order="fac"
         )
 
-        # Average coordinates in each system
         xs.append(np.average(coordinates_system, axis=0).flatten())
 
-        # Covariance matrices in each system
         sigmas.append(
             covariance_matrix(
                 e, weights=w, estimator=covariance_estimator, select=select
@@ -1027,7 +805,6 @@ def hes(
         values[i, j] = value
         values[j, i] = value
 
-    # Save details as required
     details = {}
     for i in range(out_matrix_eln):
         details["ensemble{0:d}_mean".format(i + 1)] = xs[i]
@@ -1193,12 +970,10 @@ def ces(
         [method.accepts_distance_matrix for method in clustering_methods]
     )
 
-    # Register which ensembles the samples belong to
     ensemble_assignment = []
     for i, ensemble in enumerate(ensembles):
         ensemble_assignment += [i + 1] * len(ensemble.trajectory)
 
-    # Calculate distance matrix if not provided
     if any_method_accept_distance_matrix and not distance_matrix:
         distance_matrix = get_distance_matrix(
             merge_universes(ensembles), select=select, ncores=ncores
@@ -1225,12 +1000,8 @@ def ces(
                 for i, e in enumerate(ensembles_list):
                     ensembles[-1].append(e[j])
         else:
-            # if all methods accept distances matrices, duplicate
-            # ensemble so that it matches size of distance matrices
-            # (no need to resample them since they will not be used)
             ensembles = [ensembles] * bootstrapping_samples
 
-    # Call clustering procedure
     ccs = cluster(
         ensembles,
         method=clustering_methods,
@@ -1240,7 +1011,6 @@ def ces(
         allow_collapsed_result=False,
     )
 
-    # Do error analysis
     if estimate_error:
         k = 0
         values = {}
@@ -1259,7 +1029,6 @@ def ces(
                 )
 
                 for pair in pairs_indices:
-                    # Calculate dJS
                     this_djs = clustering_ensemble_similarity(
                         ccs[k],
                         ensembles[j][pair[0]],
@@ -1292,7 +1061,6 @@ def ces(
             values.append(np.zeros((len(ensembles), len(ensembles))))
 
             for pair in pairs_indices:
-                # Calculate dJS
                 this_val = clustering_ensemble_similarity(
                     ccs[i],
                     ensembles[pair[0]],
@@ -1479,12 +1247,10 @@ def dres(
         ]
     )
 
-    # Register which ensembles the samples belong to
     ensemble_assignment = []
     for i, ensemble in enumerate(ensembles):
         ensemble_assignment += [i + 1] * len(ensemble.trajectory)
 
-    # Calculate distance matrix if not provided
     if any_method_accept_distance_matrix and not distance_matrix:
         distance_matrix = get_distance_matrix(
             merge_universes(ensembles), select=select, ncores=ncores
@@ -1512,12 +1278,8 @@ def dres(
                     for i in range(ensembles_list.shape[0])
                 )
         else:
-            # if all methods accept distances matrices, duplicate
-            # ensemble so that it matches size of distance matrices
-            # (no need to resample them since they will not be used)
             ensembles = [ensembles] * bootstrapping_samples
 
-    # Call dimensionality reduction procedure
     coordinates, dim_red_details = reduce_dimensionality(
         ensembles,
         method=dimensionality_reduction_methods,

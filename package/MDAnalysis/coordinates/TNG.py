@@ -1,92 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-TNG trajectory files --- :mod:`MDAnalysis.coordinates.TNG`
-==========================================================
-
-
-The TNG format :footcite:p:`Lundborg2014` is a format used in `GROMACS`_ for
-storage of trajectory and topology information. The TNG format allows a wide
-range of compression algorithms and unlike the compressed XTC format can also
-store velocities and forces in addition to positions.
-
-The classes in this module are based on the `pytng`_ package for reading TNG
-files. The reader is directed to the `pytng documentation`_ for further reading
-about how pytng works under the hood. Pytng is an optional dependency and must
-be installed to use this Reader. Use of the reader without pytng installed will
-raise an `ImportError`. The variable `HAS_PYTNG` indicates whether this module
-has pytng availble.
-
-In addition to particle-dependent trajectory information like positions,
-forces and velocities, the TNG format can store trajectory metadata and
-other arbitrary time dependent data. Additional information can range from
-the virial and pressure components to the molecular topology of the system.
-This is enabled by a block based system in which binary flags indicate the
-presence or absence of various data blocks. The structure of a TNG file is
-provided  in the `TNG specification`_. The TNG paper :footcite:p:`Lundborg2014` and
-the `pytng documentation`_ are also good resources. The user is encouraged to
-read the full list of `TNG blocks`_ to understand the full power of the TNG
-format.
-
-
-
-Current Limitations
--------------------
-Currently there is only a Reader for TNG files and no Writer. This will depend
-on upstream changes in pytng. Additionally, it is not currently possible to
-read the molecular topology from a TNG file.
-
-There are also some limitations to reading TNG files with pytng.
-Currently we do not allow data to be read *off stride*. In essence this
-means that all of the critical trajectory data (positions, box, velocities
-(if present), forces (if present)) must share the same stride in trajectory
-integrator steps. These critical blocks in the TNG file are henceforth called
-*special blocks*. Optional blocks (all blocks that are not special blocks)
-will not be read if they do not share an integrator step with, or are not
-divisible by the shared integrator step of the special blocks.
-
-
-References
-----------
-
-.. footbibliography::
-
-
-.. Links
-
-.. _GROMACS:
-    https://www.gromacs.org/
-.. _pytng:
-    https://github.com/MDAnalysis/pytng
-.. _pytng documentation:
-    https://www.mdanalysis.org/pytng/
-.. _TNG blocks:
-    https://www.mdanalysis.org/pytng/documentation_pages/Blocks.html
-.. _TNG specification:
-    https://gitlab.com/hugomacdermott/tng/-/blob/master/Trajectoryformatspecification.mk
-
-"""
 
 import warnings
 from typing import List, Optional
@@ -102,34 +14,14 @@ from ..due import Doi, due
 try:
     import pytng
 except ImportError:
-    # Indicates whether pytng is found.
     HAS_PYTNG = False
 else:
-    # Indicates whether pytng is found.
     HAS_PYTNG = True
 
 
 class TNGReader(base.ReaderBase):
-    r"""Reader for the TNG format
-
-    The TNG format :footcite:p:`Lundborg2014` is a format used in `GROMACS`_ for
-    storage of trajectory and topology information. This reader is are based on
-    the `pytng`_ package for reading TNG files. The reader is directed to the
-    `pytng documentation`_ and `TNG specification`_ for further reading.
-
-    The TNG format allows a wide range of compression
-    algorithms and unlike the compressed XTC format can also store velocities
-    and forces in addition to positions.
-
-    The contents of the *special blocks* (positions, box, velocities, forces)
-    are read into the timestep if present. Additional blocks are read into the
-    `ts.data` dictionary if they are available at the current frame.
-
-    .. versionadded:: 2.4.0
-    """
 
     format = "TNG"
-    # NOTE: Time units are in seconds unlike other GROMACS formats
     units = {
         "time": "second",
         "length": "nm",
@@ -177,18 +69,14 @@ class TNGReader(base.ReaderBase):
         self.n_atoms = self._file_iterator.n_atoms
         self._n_steps = self._file_iterator.n_steps
 
-        # names of the blocks
         self._block_names = list(self._file_iterator.block_ids.keys())
-        # block ids, dict of C long long
         self._block_dictionary = self._file_iterator.block_ids
         self._block_strides = self._file_iterator.block_strides
         self._data_frames = self._file_iterator.n_data_frames
-        # init all special blocks to not present
         self._special_block_present = {k: False for k in self._special_blocks}
 
         self.ts = self._Timestep(self.n_atoms, **self._ts_kwargs)
 
-        # check for all the special blocks
         self._has_box = self._box_blockname in self._block_names
         if self._has_box:
             self._special_block_present[self._box_blockname] = True
@@ -221,7 +109,6 @@ class TNGReader(base.ReaderBase):
                 )
             )
 
-        # check for any additional blocks that will be read into ts.data
         self._additional_blocks = [
             block
             for block in self._block_names
@@ -229,8 +116,6 @@ class TNGReader(base.ReaderBase):
         ]
         self._check_strides_and_frames()
         self._frame = 0
-        # box needs a temporary place to be stored as ts.dimensions is
-        # wrong shape initially
         self._box_temp = self._file_iterator.make_ndarray_for_block_from_name(
             self._box_blockname
         )
@@ -262,7 +147,6 @@ class TNGReader(base.ReaderBase):
             )
 
         self._global_stride = strides[0]
-        # NOTE frame number is 0 indexed so increment
         self._n_frames = n_data_frames[0] + 1
 
         self._additional_blocks_to_read = []
@@ -312,54 +196,19 @@ class TNGReader(base.ReaderBase):
 
     @property
     def n_frames(self) -> int:
-        """number of frames in trajectory
-
-        Returns
-        -------
-        n_frames : int
-            The number of data containing frames in the trajectory
-        """
-        return self._n_frames
+        pass
 
     @property
     def blocks(self) -> List[str]:
-        """list of the blocks that are in the file
-
-        Returns
-        -------
-
-        blocks : list
-            The block names present in the TNG trajectory
-        """
-        return self._block_names
+        pass
 
     @property
     def special_blocks(self) -> List[str]:
-        """list of the special blocks that are in the file
-
-        Returns
-        -------
-
-        special_blocks : list
-            The special block names (positions, box, velocities, forces)
-            present in the TNG trajectory
-        """
-        return [k for k, v in self._special_block_present.items() if v]
+        pass
 
     @property
     def additional_blocks(self) -> List[str]:
-        """list of the additional (non-special) blocks that are being read from
-        the trajectory. This may be exclude some blocks present in the file if
-        they do not fall on the same trajectory stride as the positions and
-        velocities.
-
-        Returns
-        -------
-
-        additional_blocks : list
-            The additional block names in the TNG trajectory
-        """
-        return self._additional_blocks_to_read
+        pass
 
     def _reopen(self):
         """reopen the trajectory"""
@@ -418,7 +267,6 @@ class TNGReader(base.ReaderBase):
             raise IOError("trying to go over trajectory limit")
         if ts is None:
             ts = self.ts
-        # convert from frames to integrator steps
         step = self._frame_to_step(self._frame + 1)
         iterator_step = self._file_iterator.read_step(step)
         self._frame += 1
@@ -485,12 +333,10 @@ class TNGReader(base.ReaderBase):
 
         for block in self._additional_blocks_to_read:
             add_block_stride = self._block_strides[block]
-            # check we are on stride for our block
             if not (add_block_stride % self._global_stride):
                 block_data = (
                     self._file_iterator.make_ndarray_for_block_from_name(block)
                 )
-                # additional blocks read into ts.data dictionary
                 ts.data[block] = curr_step.get_blockid(
                     self._block_dictionary[block], block_data
                 )
@@ -506,7 +352,6 @@ class TNGReader(base.ReaderBase):
         Must be done manually as pytng uses a non-trivial`__cinit__`.
         """
         state = self.__dict__.copy()
-        # cant have PyTNG file iterator in as it is non-pickable
         del state["_file_iterator"]
         return state
 
@@ -515,15 +360,8 @@ class TNGReader(base.ReaderBase):
         instance
         """
         self.__dict__ = state
-        # reconstruct file iterator
         self._file_iterator = pytng.TNGFileIterator(self.filename, "r")
 
-        # unlike self._read_frame(self._frame),
-        # the following lines update the state of the C-level file iterator
-        # without updating the ts object.
-        # This is necessary to preserve the modification,
-        # e.g. changing coordinates, in the ts object.
-        # see PR #3722 for more details.
         step = self._frame_to_step(self._frame)
         _ = self._file_iterator.read_step(step)
 

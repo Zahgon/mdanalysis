@@ -1,33 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""DL_Poly format reader :mod:`MDAnalysis.coordinates.DLPoly`
-=============================================================
-
-Read DL Poly_ format coordinate files
-
-.. _Poly: https://www.sc.stfc.ac.uk/software/type/computational-materials-and-molecular-science/?searchquery=dl_poly
-"""
 import numpy as np
 
 from . import base
@@ -39,14 +10,6 @@ _DLPOLY_UNITS = {'length': 'Angstrom', 'velocity': 'Angstrom/ps', 'time': 'ps'}
 
 
 class ConfigReader(base.SingleFrameReaderBase):
-    """DLPoly Config file Reader
-
-
-    .. versionadded:: 0.11.0
-    .. versionchanged:: 2.0.0
-       coordinates, velocities, and forces are no longer stored in 'F' memory
-       layout, instead now using the numpy default of 'C'.
-    """
     format = 'CONFIG'
     units = _DLPOLY_UNITS
 
@@ -75,7 +38,6 @@ class ConfigReader(base.SingleFrameReaderBase):
                 has_forces = False
 
             line = inf.readline().strip()
-            # Read records infinitely
             while line:
                 try:
                     idx = int(line[8:])
@@ -103,7 +65,6 @@ class ConfigReader(base.SingleFrameReaderBase):
         self.n_atoms = len(coords)
 
         if ids:
-            # If we have indices then sort based on them
             ids = np.array(ids)
             order = np.argsort(ids)
 
@@ -129,10 +90,6 @@ class ConfigReader(base.SingleFrameReaderBase):
 
 
 class HistoryReader(base.ReaderBase):
-    """Reads DLPoly format HISTORY files
-
-    .. versionadded:: 0.11.0
-    """
     format = 'HISTORY'
     units = _DLPOLY_UNITS
 
@@ -141,7 +98,6 @@ class HistoryReader(base.ReaderBase):
         super(HistoryReader, self).__init__(filename, **kwargs)
         self._cache = {}
 
-        # "private" file handle
         self._file = util.anyopen(self.filename, 'r')
         self.title = self._file.readline().strip()
         header = np.int64(self._file.readline().split()[:3])
@@ -178,8 +134,6 @@ class HistoryReader(base.ReaderBase):
             unitcell[2] = self._file.readline().split()
             ts.dimensions = core.triclinic_box(*unitcell)            
 
-        # If ids are given, put them in here
-        # and later sort by them
         ids = []
 
         for i in range(self.n_atoms):
@@ -191,7 +145,6 @@ class HistoryReader(base.ReaderBase):
             else:
                 ids.append(idx)
 
-            # Read in this order for now, then later reorder in place
             ts._pos[i] = self._file.readline().split()
             if self._has_vels:
                 ts._velocities[i] = self._file.readline().split()
@@ -201,7 +154,6 @@ class HistoryReader(base.ReaderBase):
 
         if ids:
             ids = np.array(ids)
-            # if ids aren't strictly sequential
             if not np.all(ids == (np.arange(self.n_atoms) + 1)):
                 order = np.argsort(ids)
                 ts._pos[:] = ts._pos[order]
@@ -219,35 +171,6 @@ class HistoryReader(base.ReaderBase):
         self.ts.frame = frame - 1  # gets +1'd in read_next_frame
         return self._read_next_timestep()
 
-    @property
-    @cached('n_frames')
-    def n_frames(self):
-        # Second line is traj_key, imcom, n_atoms, n_frames, n_records
-        offsets = []
-
-        with open(self.filename, 'r') as f:
-            f.readline()
-            f.readline()
-            position = f.tell()
-            line = f.readline()
-            while line.startswith('timestep'):
-                offsets.append(position)
-                if self._has_cell:
-                    f.readline()
-                    f.readline()
-                    f.readline()
-                for _ in range(self.n_atoms):
-                    f.readline()
-                    f.readline()
-                    if self._has_vels:
-                        f.readline()
-                    if self._has_forces:
-                        f.readline()
-                position = f.tell()
-                line = f.readline()
-
-        self._offsets = offsets
-        return len(self._offsets)
 
     def _reopen(self):
         self.close()

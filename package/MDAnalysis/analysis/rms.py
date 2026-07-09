@@ -1,166 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-Calculating root mean square quantities --- :mod:`MDAnalysis.analysis.rms`
-==========================================================================
-
-:Author: Oliver Beckstein, David L. Dotson, John Detlefs
-:Year: 2016
-:Copyright: Lesser GNU Public License v2.1+
-
-.. versionadded:: 0.7.7
-.. versionchanged:: 0.11.0
-   Added :class:`RMSF` analysis.
-.. versionchanged:: 0.16.0
-   Refactored RMSD to fit AnalysisBase API
-
-The module contains code to analyze root mean square quantities such
-as the coordinat root mean square distance (:class:`RMSD`) or the
-per-residue root mean square fluctuations (:class:`RMSF`).
-
-This module uses the fast QCP algorithm [Theobald2005]_ to calculate
-the root mean square distance (RMSD) between two coordinate sets (as
-implemented in
-:func:`MDAnalysis.lib.qcprot.CalcRMSDRotationalMatrix`).
-
-When using this module in published work please cite [Theobald2005]_.
-
-
-See Also
---------
-:mod:`MDAnalysis.analysis.align`
-   aligning structures based on RMSD
-:mod:`MDAnalysis.lib.qcprot`
-   implements the fast RMSD algorithm.
-
-
-Example applications
---------------------
-
-Calculating RMSD for multiple domains
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-
-In this example we will globally fit a protein to a reference
-structure and investigate the relative movements of domains by
-computing the RMSD of the domains to the reference. The example is a
-DIMS trajectory of adenylate kinase, which samples a large
-closed-to-open transition. The protein consists of the CORE, LID, and
-NMP domain.
-
-* superimpose on the closed structure (frame 0 of the trajectory),
-  using backbone atoms
-
-* calculate the backbone RMSD and RMSD for CORE, LID, NMP (backbone atoms)
-
-The trajectory is included with the test data files. The data in
-:attr:`RMSD.results.rmsd` is plotted with :func:`matplotlib.pyplot.plot` (see Figure :ref:`RMSD plot figure <figure-RMSD>`)::
-
-   import MDAnalysis
-   from MDAnalysis.tests.datafiles import PSF,DCD,CRD
-   u = MDAnalysis.Universe(PSF,DCD)
-   ref = MDAnalysis.Universe(PSF,DCD)     # reference closed AdK (1AKE) (with the default ref_frame=0)
-   #ref = MDAnalysis.Universe(PSF,CRD)    # reference open AdK (4AKE)
-
-   import MDAnalysis.analysis.rms
-
-   R = MDAnalysis.analysis.rms.RMSD(u, ref,
-              select="backbone",             # superimpose on whole backbone of the whole protein
-              groupselections=["backbone and (resid 1-29 or resid 60-121 or resid 160-214)",   # CORE
-                               "backbone and resid 122-159",                                   # LID
-                               "backbone and resid 30-59"])                                    # NMP
-   R.run()
-
-   import matplotlib.pyplot as plt
-   rmsd = R.results.rmsd.T   # transpose makes it easier for plotting
-   time = rmsd[1]
-   fig = plt.figure(figsize=(4,4))
-   ax = fig.add_subplot(111)
-   ax.plot(time, rmsd[2], 'k-',  label="all")
-   ax.plot(time, rmsd[3], 'k--', label="CORE")
-   ax.plot(time, rmsd[4], 'r--', label="LID")
-   ax.plot(time, rmsd[5], 'b--', label="NMP")
-   ax.legend(loc="best")
-   ax.set_xlabel("time (ps)")
-   ax.set_ylabel(r"RMSD ($\\AA$)")
-   fig.savefig("rmsd_all_CORE_LID_NMP_ref1AKE.pdf")
-
-.. _figure-RMSD:
-
-.. figure:: /images/RSMD_plot.png
-      :scale: 50 %
-      :alt: RMSD plot
-
-      RMSD plot for backbone and CORE, LID, NMP domain of the protein.
-
-
-Functions
----------
-
-.. autofunction:: rmsd
-
-Analysis classes
-----------------
-
-.. autoclass:: RMSD
-   :members:
-   :inherited-members:
-
-   .. attribute:: results.rmsd
-
-       Contains the time series of the RMSD as an N×3 :class:`numpy.ndarray`
-       array with content ``[[frame, time (ps), RMSD (A)], [...], ...]``.
-
-       .. versionadded:: 2.0.0
-
-   .. attribute:: rmsd
-
-       Alias to the :attr:`results.rmsd` attribute.
-
-       .. deprecated:: 2.0.0
-          Will be removed in MDAnalysis 3.0.0. Please use :attr:`results.rmsd`
-          instead.
-
-
-.. autoclass:: RMSF
-   :members:
-   :inherited-members:
-
-   .. attribute:: results.rmsf
-
-      Results are stored in this N-length :class:`numpy.ndarray` array,
-      giving RMSFs for each of the given atoms.
-
-      .. versionadded:: 2.0.0
-
-   .. attribute:: rmsf
-
-      Alias to the :attr:`results.rmsf` attribute.
-
-      .. deprecated:: 2.0.0
-         Will be removed in MDAnalysis 3.0.0. Please use :attr:`results.rmsf`
-         instead.
-
-"""
 import numpy as np
 
 import logging
@@ -260,17 +97,13 @@ def rmsd(a, b, weights=None, center=False, superposition=False):
     if a.shape != b.shape:
         raise ValueError("a and b must have same shape")
 
-    # superposition only works if structures are centered
     if center or superposition:
-        # make copies (do not change the user data!)
-        # weights=None is equivalent to all weights 1
         a = a - np.average(a, axis=0, weights=weights)
         b = b - np.average(b, axis=0, weights=weights)
 
     if weights is not None:
         if len(weights) != len(a):
             raise ValueError("weights must have same length as a and b")
-        # weights are constructed as relative to the mean
         weights = np.asarray(weights, dtype=np.float64) / np.mean(weights)
 
     if superposition:
@@ -318,7 +151,6 @@ def process_selection(select):
                 "(reference, mobile)"
             ) from None
     elif type(select) is dict:
-        # compatability hack to use new nomenclature
         try:
             select["mobile"]
             select["reference"]
@@ -341,35 +173,6 @@ def process_selection(select):
 
 
 class RMSD(AnalysisBase):
-    r"""Class to perform RMSD analysis on a trajectory.
-
-    The RMSD will be computed for two groups of atoms and all frames in the
-    trajectory belonging to `atomgroup`. The groups of atoms are obtained by
-    applying the selection selection `select` to the changing `atomgroup` and
-    the fixed `reference`.
-
-    Note
-    ----
-    If you use trajectory data from simulations performed under **periodic
-    boundary conditions** then you *must make your molecules whole* before
-    performing RMSD calculations so that the centers of mass of the selected
-    and reference structure are properly superimposed.
-
-
-    Run the analysis with :meth:`RMSD.run`, which stores the results
-    in the array :attr:`RMSD.results.rmsd`.
-
-
-    .. versionchanged:: 1.0.0
-       ``save()`` method was removed, use ``np.savetxt()`` on
-       :attr:`RMSD.results.rmsd` instead.
-    .. versionchanged:: 2.0.0
-       :attr:`rmsd` results are now stored in a
-       :class:`MDAnalysis.analysis.base.Results` instance.
-    .. versionchanged:: 2.8.0
-       introduced :meth:`get_supported_backends` allowing for parallel
-       execution on ``multiprocessing`` and ``dask`` backends.
-    """
 
     _analysis_algorithm_is_parallelizable = True
 
@@ -582,7 +385,6 @@ class RMSD(AnalysisBase):
         )
 
         if np.any(mass_mismatches):
-            # diagnostic output:
             logger.error("Atoms: reference | mobile")
             for ar, at in zip(self.ref_atoms, self.mobile_atoms):
                 if ar.name != at.name:
@@ -611,10 +413,6 @@ class RMSD(AnalysisBase):
             raise SelectionError(errmsg)
         del mass_mismatches
 
-        # TODO:
-        # - make a group comparison a class that contains the checks above
-        # - use this class for the *select* group and the additional
-        #   *groupselections* groups each a dict with reference/mobile
         self._groupselections_atoms = [
             {
                 "reference": self.reference.universe.select_atoms(
@@ -624,7 +422,6 @@ class RMSD(AnalysisBase):
             }
             for s in self.groupselections
         ]
-        # sanity check
         for igroup, (sel, atoms) in enumerate(
             zip(self.groupselections, self._groupselections_atoms)
         ):
@@ -642,7 +439,6 @@ class RMSD(AnalysisBase):
                     )
                 )
 
-        # check weights type
         acceptable_dtypes = (np.dtype("float64"), np.dtype("int64"))
         msg = (
             "weights should only be 'mass', None or 1D float array."
@@ -658,7 +454,6 @@ class RMSD(AnalysisBase):
                 else:
                     element_lens.append(1)
             if np.unique(element_lens).size > 1:
-                # jagged data structure
                 raise TypeError(msg)
             if np.array(element).dtype not in acceptable_dtypes:
                 raise TypeError(msg)
@@ -686,154 +481,10 @@ class RMSD(AnalysisBase):
                         + " happens in selection %s" % selection["mobile"]
                     )
 
-    def _prepare(self):
-        self._n_atoms = self.mobile_atoms.n_atoms
-        if not self.weights_groupselections:
-            if not iterable(
-                self.weights
-            ):  # apply 'mass' or 'None' to groupselections
-                self.weights_groupselections = [self.weights] * len(
-                    self.groupselections
-                )
-            else:
-                self.weights_groupselections = [None] * len(
-                    self.groupselections
-                )
-
-        for igroup, (weights, atoms) in enumerate(
-            zip(self.weights_groupselections, self._groupselections_atoms)
-        ):
-            if str(weights) == "mass":
-                self.weights_groupselections[igroup] = atoms["mobile"].masses
-            if weights is not None:
-                self.weights_groupselections[igroup] = np.asarray(
-                    self.weights_groupselections[igroup], dtype=np.float64
-                ) / np.mean(self.weights_groupselections[igroup])
-        # add the array of weights to weights_select
-        self.weights_select = get_weights(self.mobile_atoms, self.weights)
-        self.weights_ref = get_weights(self.ref_atoms, self.weights)
-        if self.weights_select is not None:
-            self.weights_select = np.asarray(
-                self.weights_select, dtype=np.float64
-            ) / np.mean(self.weights_select)
-            self.weights_ref = np.asarray(
-                self.weights_ref, dtype=np.float64
-            ) / np.mean(self.weights_ref)
-
-        current_frame = self.reference.universe.trajectory.ts.frame
-
-        try:
-            # Move to the ref_frame
-            # (coordinates MUST be stored in case the ref traj is advanced
-            # elsewhere or if ref == mobile universe)
-            self.reference.universe.trajectory[self.ref_frame]
-            self._ref_com = self.ref_atoms.center(self.weights_ref)
-            # makes a copy
-            self._ref_coordinates = self.ref_atoms.positions - self._ref_com
-            if self._groupselections_atoms:
-                self._groupselections_ref_coords64 = [
-                    (
-                        self.reference.select_atoms(
-                            *s["reference"]
-                        ).positions.astype(np.float64)
-                    )
-                    for s in self.groupselections
-                ]
-        finally:
-            # Move back to the original frame
-            self.reference.universe.trajectory[current_frame]
-
-        self._ref_coordinates64 = self._ref_coordinates.astype(np.float64)
-
-        if self._groupselections_atoms:
-            # Only carry out a rotation if we want to calculate secondary
-            # RMSDs.
-            # R: rotation matrix that aligns r-r_com, x~-x~com
-            #    (x~: selected coordinates, x: all coordinates)
-            # Final transformed traj coordinates: x' = (x-x~_com)*R + ref_com
-            self._rot = np.zeros(9, dtype=np.float64)  # allocate space
-            self._R = self._rot.reshape(3, 3)
-        else:
-            self._rot = None
-
-        self.results.rmsd = np.zeros(
-            (self.n_frames, 3 + len(self._groupselections_atoms))
-        )
-
-        self._mobile_coordinates64 = self.mobile_atoms.positions.copy().astype(
-            np.float64
-        )
 
     def _get_aggregator(self):
         return ResultsGroup(lookup={"rmsd": ResultsGroup.ndarray_vstack})
 
-    def _single_frame(self):
-        mobile_com = self.mobile_atoms.center(self.weights_select).astype(
-            np.float64
-        )
-        self._mobile_coordinates64[:] = self.mobile_atoms.positions
-        self._mobile_coordinates64 -= mobile_com
-
-        self.results.rmsd[self._frame_index, :2] = (
-            self._ts.frame,
-            self._trajectory.time,
-        )
-
-        if self._groupselections_atoms:
-            # superimpose structures: MDAnalysis qcprot needs Nx3 coordinate
-            # array with float64 datatype (float32 leads to errors up to 1e-3 in
-            # RMSD). Note that R is defined in such a way that it acts **to the
-            # left** so that we can easily use broadcasting and save one
-            # expensive numpy transposition.
-
-            self.results.rmsd[self._frame_index, 2] = (
-                qcp.CalcRMSDRotationalMatrix(
-                    self._ref_coordinates64,
-                    self._mobile_coordinates64,
-                    self._n_atoms,
-                    self._rot,
-                    self.weights_select,
-                )
-            )
-
-            self._R[:, :] = self._rot.reshape(3, 3)
-            # Transform each atom in the trajectory (use inplace ops to
-            # avoid copying arrays) (Marginally (~3%) faster than
-            # "ts.positions[:] = (ts.positions - x_com) * R + ref_com".)
-            self._ts.positions[:] -= mobile_com
-
-            # R acts to the left & is broadcasted N times.
-            self._ts.positions[:] = np.dot(self._ts.positions, self._R)
-            self._ts.positions += self._ref_com
-
-            # 2) calculate secondary RMSDs (without any further
-            #    superposition)
-            for igroup, (refpos, atoms) in enumerate(
-                zip(
-                    self._groupselections_ref_coords64,
-                    self._groupselections_atoms,
-                ),
-                3,
-            ):
-                self.results.rmsd[self._frame_index, igroup] = rmsd(
-                    refpos,
-                    atoms["mobile"].positions,
-                    weights=self.weights_groupselections[igroup - 3],
-                    center=False,
-                    superposition=False,
-                )
-        else:
-            # only calculate RMSD by setting the Rmatrix to None (no need
-            # to carry out the rotation as we already get the optimum RMSD)
-            self.results.rmsd[self._frame_index, 2] = (
-                qcp.CalcRMSDRotationalMatrix(
-                    self._ref_coordinates64,
-                    self._mobile_coordinates64,
-                    self._n_atoms,
-                    None,
-                    self.weights_select,
-                )
-            )
 
     @property
     def rmsd(self):
@@ -847,21 +498,6 @@ class RMSD(AnalysisBase):
 
 
 class RMSF(AnalysisBase):
-    r"""Calculate RMSF of given atoms across a trajectory.
-
-    Note
-    ----
-    No RMSD-superposition is performed; it is assumed that the user is
-    providing a trajectory where the protein of interest has been structurally
-    aligned to a reference structure (see the Examples section below). The
-    protein also has be whole because periodic boundaries are not taken into
-    account.
-
-
-    Run the analysis with :meth:`RMSF.run`, which stores the results
-    in the array :attr:`RMSF.results.rmsf`.
-
-    """
 
     @classmethod
     def get_supported_backends(cls):
@@ -990,16 +626,7 @@ class RMSF(AnalysisBase):
         super(RMSF, self).__init__(atomgroup.universe.trajectory, **kwargs)
         self.atomgroup = atomgroup
 
-    def _prepare(self):
-        self.sumsquares = np.zeros((self.atomgroup.n_atoms, 3))
-        self.mean = self.sumsquares.copy()
 
-    def _single_frame(self):
-        k = self._frame_index
-        self.sumsquares += (k / (k + 1.0)) * (
-            self.atomgroup.positions - self.mean
-        ) ** 2
-        self.mean = (k * self.mean + self.atomgroup.positions) / (k + 1)
 
     def _conclude(self):
         k = self._frame_index
@@ -1011,12 +638,3 @@ class RMSF(AnalysisBase):
                 + "or underflow occurred"
             )
 
-    @property
-    def rmsf(self):
-        wmsg = (
-            "The `rmsf` attribute was deprecated in MDAnalysis 2.0.0 and "
-            "will be removed in MDAnalysis 3.0.0. Please use "
-            "`results.rmsd` instead."
-        )
-        warnings.warn(wmsg, DeprecationWarning)
-        return self.results.rmsf

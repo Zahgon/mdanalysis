@@ -1,42 +1,5 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-"""
-Base classes for the selection writers
-======================================
-
-Specialized SelectionWriters are derived from
-:class:`SelectionWriterBase`. Override the :meth:`~SelectionWriterBase._write_head`,
-:meth:`~SelectionWriterBase._translate`, and :meth:`~SelectionWriterBase._write_tail`
-methods.
-
-.. autoclass:: SelectionWriterBase
-   :members: __init__, write, _translate, _write_head, _write_tail, comment
-
-.. autofunction:: join
-
-"""
 import os.path
 
 from ..lib import util
@@ -56,7 +19,6 @@ def join(seq, string="", func=None):
 
 
 class _Selectionmeta(type):
-    # Auto register upon class creation
     def __init__(cls, name, bases, classdict):
         type.__init__(type, name, bases, classdict)
         try:
@@ -72,39 +34,10 @@ class _Selectionmeta(type):
 
 
 class SelectionWriterBase(metaclass=_Selectionmeta):
-    """Export a selection in MDAnalysis to a format usable in an external package.
 
-    The :class:`SelectionWriterBase` writes a selection string to a file
-    that can be used in another package such as `VMD`_, `PyMOL`_,
-    `Gromacs`_ or `CHARMM`_. In this way, analysis and visualization
-    can be done with the best or most convenient tools at hand.
-
-    :class:`SelectionWriterBase` is a base class and child classes are
-    derived with the appropriate customizations for the package file
-    format.
-
-    .. _VMD: http://www.ks.uiuc.edu/Research/vmd/
-    .. _PyMol: http://www.pymol.org/
-    .. _CHARMM:  http://www.charmm.org/
-    .. _Gromacs: http://www.gromacs.org/
-
-    .. versionchanged:: 0.11.0
-       Can now also write to a :class:`~MDAnalysis.lib.util.NamedStream` instead
-       of a normal file (using :class:`~MDAnalysis.lib.util.openany`).
-
-    .. versionchanged:: 0.16.0
-       Remove the `wa` mode. The file is now open when the instance is created
-       and closed with the :meth:`close` method or when exiting the `with`
-       statement.
-    """
-
-    #: Name of the format.
     format = None
-    #: Extension of output files.
     ext = None
-    #: Special character to continue a line across a newline.
     continuation = ""
-    #: Comment format string; should contain '%s' or ``None`` for no comments.
     commentfmt = None
     default_numterms = 8
 
@@ -199,9 +132,6 @@ class SelectionWriterBase(metaclass=_Selectionmeta):
                 self.number += 1
                 number = self.number
             name = "mdanalysis{number:03d}".format(**vars())
-        # build whole selection in one go (cleaner way to deal with
-        # to deal with line breaks after self.numterms entries)
-        # selection_list must contain entries to be joined with spaces or linebreaks
         selection_terms = self._translate(selection.atoms)
         step = self.numterms or len(selection.atoms)
 
@@ -247,8 +177,6 @@ class SelectionWriterBase(metaclass=_Selectionmeta):
         """Last output to open file object *out*."""
         pass  # pylint: disable=unnecessary-pass
 
-    # Context manager support to match Coordinate writers
-    # all file handles use a with block in their write method, so these do nothing special
     def __enter__(self):
         return self
 

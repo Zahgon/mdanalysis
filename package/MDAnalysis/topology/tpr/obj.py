@@ -1,36 +1,6 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-# TPR parser and tpr support module
-# Copyright (c) 2011 Zhuyi Xue
-# Released under the  Lesser GNU Public Licence, v2.1+
 
-"""
-Class definitions for the TPRParser
-===================================
-
-"""
 from collections import namedtuple
 from ...guesser.tables import Z2SYMB
 
@@ -110,8 +80,6 @@ class MoleculeKind(object):
     def number_of_residues(self):
         return len({a.resid for a in self.atomkinds})
 
-    # remap_ method returns [tuple(), tuple(), ..] or []
-    # Note: in MDAnalysis, bonds, angles, etc are represented as tuple and not as list
     def remap_bonds(self, atom_start_ndx):
         if self.bonds:
             return [tuple(i + atom_start_ndx for i in b) for b in self.bonds]
@@ -131,7 +99,6 @@ class MoleculeKind(object):
             return []
 
     def remap_impr(self, atom_start_ndx):
-        # improper
         if self.impr:
             return [tuple(i + atom_start_ndx for i in a) for a in self.impr]
         else:
@@ -142,7 +109,6 @@ class AtomKind(object):
     def __init__(
         self, id, name, type, resid, resname, mass, charge, atomic_number
     ):
-        # id is only within the scope of a single molecule, not the whole system
         self.id = id
         self.name = name
         self.type = type
@@ -154,14 +120,7 @@ class AtomKind(object):
 
     @property
     def element_symbol(self):
-        """
-        The symbol of the atom element.
-
-        The symbol corresponding to the atomic number. If the atomic number
-        is not recognized, which happens if a particle is not really an
-        atom (e.g a coarse-grained particle), an empty string is returned.
-        """
-        return Z2SYMB.get(self.atomic_number, "")
+        pass
 
     def __repr__(self):
         return (
@@ -185,7 +144,5 @@ class InteractionKind(object):
         self.natoms = natoms
 
     def process(self, atom_ndx):
-        # The format for all record is (type, atom1, atom2, ...)
-        # but we are only interested in the atoms.
         for cursor in range(0, len(atom_ndx), self.natoms + 1):
             yield atom_ndx[cursor + 1 : cursor + 1 + self.natoms]

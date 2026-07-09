@@ -1,41 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-Base guesser classes --- :mod:`MDAnalysis.guesser.base`
-================================================================
-
-Derive context-specific guesser classes from the base class in this module.
-
-Classes
--------
-
-.. autoclass:: GuesserBase
-   :members:
-   :inherited-members:
-
-.. autofunction:: get_guesser
-
-"""
 from .. import _GUESSERS, _TOPOLOGY_ATTRS
 from ..core.topologyattrs import _Connection
 import numpy as np
@@ -47,22 +9,6 @@ logger = logging.getLogger("MDAnalysis.guesser.base")
 
 
 class _GuesserMeta(type):
-    """Internal: guesser classes registration
-
-    When classes which inherit from GuesserBase are *defined*
-    this metaclass makes it known to MDAnalysis.  'context'
-    attribute  are read:
-     - `context` defines the context of the guesser class for example:
-       forcefield specific context  as MartiniGuesser
-       and file specific context as PDBGuesser.
-
-    Eg::
-
-      class FooGuesser(GuesserBase):
-          format = 'foo'
-
-    .. versionadded:: 2.8.0
-    """
 
     def __init__(cls, name, bases, classdict):
         type.__init__(type, name, bases, classdict)
@@ -71,23 +17,6 @@ class _GuesserMeta(type):
 
 
 class GuesserBase(metaclass=_GuesserMeta):
-    """Base class for context-specific guessers to inherit from
-
-    Parameters
-    ----------
-    universe : Universe, optional
-        Supply a Universe to the Guesser. This then becomes the source of atom
-        attributes to be used in guessing processes. (this is relevant to how
-        the universe's guess_TopologyAttrs API works.
-        See :meth:`~MDAnalysis.core.universe.Universe.guess_TopologyAttrs`).
-    **kwargs : dict, optional
-        To pass additional data to the guesser that can be used with
-              different methods.
-
-
-    .. versionadded:: 2.8.0
-
-    """
 
     context = "base"
     _guesser_methods: Dict = {}
@@ -145,7 +74,6 @@ class GuesserBase(metaclass=_GuesserMeta):
                 f"{attr_to_guess} is not a recognized MDAnalysis "
                 "topology attribute"
             )
-        # make attribute to guess plural
         attr_to_guess = top_attr.attrname
 
         try:
@@ -156,13 +84,9 @@ class GuesserBase(metaclass=_GuesserMeta):
                 f"attribute: {attr_to_guess}"
             )
 
-        # Connection attributes should be just returned as they are always
-        # appended to the Universe. ``force_guess`` handling should happen
-        # at Universe level.
         if issubclass(top_attr, _Connection):
             return guesser_method()
 
-        # check if the topology already has the attribute to partially guess it
         if hasattr(self._universe.atoms, attr_to_guess) and not force_guess:
             attr_values = np.array(
                 getattr(self._universe.atoms, attr_to_guess, None)
@@ -171,8 +95,6 @@ class GuesserBase(metaclass=_GuesserMeta):
             empty_values = top_attr.are_values_missing(attr_values)
 
             if True in empty_values:
-                # pass to the guesser_method boolean mask to only guess the
-                # empty values
                 attr_values[empty_values] = guesser_method(
                     indices_to_guess=empty_values
                 )

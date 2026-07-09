@@ -1,45 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-Distance Matrix calculation --- :mod:`MDAnalysis.analysis.ensemble.confdistmatrix`
-==================================================================================
-
-
-The module contains a base class to easily compute, using
-parallelization and shared memory, matrices of conformational
-distance between the structures stored as frames in a Universe. A
-class to compute an RMSD matrix in such a way is also available.
-
-:Author: Matteo Tiberti, Wouter Boomsma, Tone Bengtsen
-
-.. versionadded:: 0.16.0
-
-.. deprecated:: 2.8.0
-   This module is deprecated in favour of the 
-   MDAKit `mdaencore <https://mdanalysis.org/mdaencore/>`_ and will be removed
-   in MDAnalysis 3.0.0.
-
-"""
 from joblib import Parallel, delayed
 import numpy as np
 from getpass import getuser
@@ -110,14 +68,12 @@ def conformational_distance_matrix(
 
     """
 
-    # framesn: number of frames
     framesn = len(
         ensemble.trajectory.timeseries(
             ensemble.select_atoms(select), order="fac"
         )
     )
 
-    # Prepare metadata recarray
     if metadata:
         metadata = np.array(
             [
@@ -144,7 +100,6 @@ def conformational_distance_matrix(
             ],
         )
 
-    # Prepare alignment subset coordinates as necessary
 
     rmsd_coordinates = ensemble.trajectory.timeseries(
         ensemble.select_atoms(select), order="fac"
@@ -201,12 +156,9 @@ def conformational_distance_matrix(
         else:
             subset_weights = None
 
-    # Allocate for output matrix
     matsize = framesn * (framesn + 1) // 2
     distmat = np.empty(matsize, np.float64)
 
-    # Initialize workers. Simple worker doesn't perform fitting,
-    # fitter worker does.
     indices = trm_indices((0, 0), (framesn - 1, framesn - 1))
     Parallel(
         n_jobs=n_jobs,
@@ -225,7 +177,6 @@ def conformational_distance_matrix(
         for element in indices
     )
 
-    # When the workers have finished, return a TriangularMatrix object
     return TriangularMatrix(distmat, metadata=metadata)
 
 
@@ -239,74 +190,7 @@ def set_rmsd_matrix_elements(
     *args,
     **kwargs,
 ):
-    """
-    RMSD Matrix calculator
-
-    Parameters
-    ----------
-    tasks : iterator of int of length 2
-        Given a triangular matrix, this function will calculate RMSD
-        values from element tasks[0] to tasks[1]. Since the matrix
-        is triangular, the trm_indices matrix automatically
-        calculates the corrisponding i,j matrix indices.
-        The matrix is written as an array in a row-major
-        order (see the TriangularMatrix class for details).
-
-        If fit_coords and fit_weights are specified, the structures
-        will be superimposed before calculating RMSD, and fit_coords and fit_weights
-        will be used to place both structures at their center of mass and
-        compute the rotation matrix. In this case, both fit_coords and fit_weights
-        must be specified.
-    coords : numpy.array
-        Array of the ensemble coordinates
-    weights : numpy.array
-        Array of atomic weights, having the same order as the
-        coordinates array
-    rmsdmat : encore.utils.TriangularMatrix
-        Memory-shared triangular matrix object
-    fit_coords : numpy.array or None, optional
-        Array of the coordinates used for fitting
-    fit_weights : numpy.array. optional
-        Array of atomic weights, having the same order as the
-        fit_coords array
-    """
-    i, j = tasks
-
-    if fit_coords is None and fit_weights is None:
-        sumweights = np.sum(weights)
-        rmsdmat[(i + 1) * i // 2 + j] = PureRMSD(
-            coords[i].astype(np.float64),
-            coords[j].astype(np.float64),
-            coords[j].shape[0],
-            weights,
-            sumweights,
-        )
-
-    elif fit_coords is not None and fit_weights is not None:
-        sumweights = np.sum(weights)
-        subset_weights = np.asarray(fit_weights) / np.mean(fit_weights)
-        com_i = np.average(fit_coords[i], axis=0, weights=fit_weights)
-        translated_i = coords[i] - com_i
-        subset1_coords = fit_coords[i] - com_i
-        com_j = np.average(fit_coords[j], axis=0, weights=fit_weights)
-        translated_j = coords[j] - com_j
-        subset2_coords = fit_coords[j] - com_j
-        rotamat = rotation_matrix(
-            subset1_coords, subset2_coords, subset_weights
-        )[0]
-        rotated_i = np.transpose(np.dot(rotamat, np.transpose(translated_i)))
-        rmsdmat[(i + 1) * i // 2 + j] = PureRMSD(
-            rotated_i.astype(np.float64),
-            translated_j.astype(np.float64),
-            coords[j].shape[0],
-            weights,
-            sumweights,
-        )
-    else:
-        raise TypeError(
-            "Both fit_coords and fit_weights must be specified "
-            "if one of them is given"
-        )
+    pass
 
 
 def get_distance_matrix(
@@ -373,7 +257,6 @@ def get_distance_matrix(
         Conformational distance matrix. .
     """
 
-    # Load the matrix if required
     if load_matrix:
         logging.info(
             "        Loading similarity matrix from: {0}".format(load_matrix)
@@ -392,7 +275,6 @@ def get_distance_matrix(
                 )
             )
 
-        # Check matrix size for consistency
         if (
             not confdistmatrix.size
             == ensemble.trajectory.timeseries(
@@ -405,10 +287,8 @@ def get_distance_matrix(
             )
             return None
 
-    # Calculate the matrix
     else:
 
-        # Transfer universe to memory to ensure timeseries() support
         ensemble.transfer_to_memory()
 
         if (
@@ -434,8 +314,6 @@ def get_distance_matrix(
             )
         logging.info("    Calculating similarity matrix . . .")
 
-        # Use superimposition subset, if necessary. If the pairwise alignment
-        # is not required, it will not be performed anyway.
         confdistmatrix = conformational_distance_matrix(
             ensemble,
             conf_dist_function=set_rmsd_matrix_elements,

@@ -1,130 +1,6 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
 
-"""\
-Base classes --- :mod:`MDAnalysis.coordinates.base`
-===================================================
 
-Derive, FrameIterator, Reader and Writer classes from the classes
-in this module. The derived classes must follow the :ref:`Trajectory API`.
-
-
-.. _FrameIterators:
-
-FrameIterators
---------------
-
-FrameIterators are "sliced trajectories" (a trajectory is a
-:ref:`Reader <Readers>`) that can be iterated over. They are typically
-created by slicing a trajectory or by fancy-indexing of a trajectory
-with an array of frame numbers or a boolean mask of all frames.
-
-Iterator classes used by the by the :class:`ProtoReader`:
-
-.. autoclass:: FrameIteratorBase
-
-.. autoclass:: FrameIteratorSliced
-
-.. autoclass:: FrameIteratorAll
-
-.. autoclass:: FrameIteratorIndices
-
-.. autoclass:: StreamFrameIteratorSliced
-
-.. _ReadersBase:
-
-Readers
--------
-
-Readers know how to take trajectory data in a given format and present it in a
-common API to the user in MDAnalysis. There are two types of readers:
-
-1. Readers for *multi frame trajectories*, i.e., file formats that typically
-   contain many frames. These readers are typically derived from
-   :class:`ReaderBase`.
-
-2. Readers for *single frame formats*: These file formats only contain a single
-   coordinate set. These readers are derived from
-   :class:`SingleFrameReaderBase`.
-
-The underlying low-level readers handle closing of files in different
-ways. Typically, the MDAnalysis readers try to ensure that files are always
-closed when a reader instance is garbage collected, which relies on
-implementing a :meth:`~ReaderBase.__del__` method. However, in some cases, this
-is not necessary (for instance, for the single frame formats) and then such a
-method can lead to undesirable side effects (such as memory leaks). In this
-case, :class:`ProtoReader` should be used.
-
-
-.. autoclass:: ReaderBase
-   :members:
-   :inherited-members:
-
-.. autoclass:: SingleFrameReaderBase
-   :members:
-   :inherited-members:
-
-.. autoclass:: ProtoReader
-   :members:
-
-.. autoclass:: StreamReaderBase
-   :members:
-   
-.. _WritersBase:
-
-Writers
--------
-
-Writers know how to write information in a :class:`Timestep` to a trajectory
-file.
-
-.. autoclass:: WriterBase
-   :members:
-   :inherited-members:
-
-Converters
-----------
-Converters output information to other libraries.
-
-.. deprecated:: 2.7.0
-    All converter code has been moved to :mod:`MDAnalysis.converters` and will
-    be removed from the :mod:`MDAnalysis.coordinates.base` module in 3.0.0.
-
-.. autoclass:: ConverterBase
-   :members:
-   :inherited-members:
-
-Helper classes
---------------
-
-The following classes contain basic functionality that all readers and
-writers share.
-
-.. autoclass:: IOBase
-   :members:
-
-"""
 import abc
 import numpy as np
 import numbers
@@ -149,17 +25,6 @@ from ..lib.util import NamedStream
 
 
 class FrameIteratorBase(object):
-    """
-    Base iterable over the frames of a trajectory.
-
-    A frame iterable has a length that can be accessed with the :func:`len`
-    function, and can be indexed similarly to a full trajectory. When indexed,
-    indices are resolved relative to the iterable and not relative to the
-    trajectory.
-
-    .. versionadded:: 0.19.0
-
-    """
     def __init__(self, trajectory):
         self._trajectory = trajectory
 
@@ -172,34 +37,10 @@ class FrameIteratorBase(object):
             return np.array(frames, dtype=bool)
         return frames
 
-    @property
-    def trajectory(self):
-        return self._trajectory
 
 
 class FrameIteratorSliced(FrameIteratorBase):
-    """
-    Iterable over the frames of a trajectory on the basis of a slice.
-
-    Parameters
-    ----------
-    trajectory: ProtoReader
-        The trajectory over which to iterate.
-    frames: slice
-        A slice to select the frames of interest.
-
-    See Also
-    --------
-    FrameIteratorBase
-
-    .. versionadded:: 0.19.0
-
-    """
     def __init__(self, trajectory, frames):
-        # It would be easier to store directly a range object, as it would
-        # store its parameters in a single place, calculate its length, and
-        # take care of most the indexing. Though, doing so is not compatible
-        # with python 2 where xrange (or range with six) is only an iterator.
         super(FrameIteratorSliced, self).__init__(trajectory)
         self._start, self._stop, self._step = trajectory.check_slice_indices(
             frames.start, frames.stop, frames.step,
@@ -243,17 +84,11 @@ class FrameIteratorSliced(FrameIteratorBase):
 
             new_slice = slice(start, stop, step)
             frame_iterator = FrameIteratorSliced(self.trajectory, new_slice)
-            # The __init__ of FrameIteratorSliced does some conversion between
-            # the way indices are handled in slices and the way they are
-            # handled by range. We need to overwrite this conversion as we
-            # already use the logic for range.
             frame_iterator._start = start
             frame_iterator._stop = stop
             frame_iterator._step = step
             return frame_iterator
         else:
-            # Indexing with a lists of bools does not behave the same in all
-            # version of numpy.
             frame = self._avoid_bool_list(frame)
             frames = np.array(list(range(self.start, self.stop, self.step)))[frame]
             return FrameIteratorIndices(self.trajectory, frames)
@@ -266,27 +101,9 @@ class FrameIteratorSliced(FrameIteratorBase):
     def stop(self):
         return self._stop
 
-    @property
-    def step(self):
-        return self._step
 
 
 class FrameIteratorAll(FrameIteratorBase):
-    """
-    Iterable over all the frames of a trajectory.
-
-    Parameters
-    ----------
-    trajectory: ProtoReader
-        The trajectory over which to iterate.
-
-    See Also
-    --------
-    FrameIteratorBase
-
-    .. versionadded:: 0.19.0
-
-    """
     def __init__(self, trajectory):
         super(FrameIteratorAll, self).__init__(trajectory)
 
@@ -301,20 +118,6 @@ class FrameIteratorAll(FrameIteratorBase):
 
 
 class FrameIteratorIndices(FrameIteratorBase):
-    """
-    Iterable over the frames of a trajectory listed in a sequence of indices.
-
-    Parameters
-    ----------
-    trajectory: ProtoReader
-        The trajectory over which to iterate.
-    frames: sequence
-        A sequence of indices.
-
-    See Also
-    --------
-    FrameIteratorBase
-    """
     def __init__(self, trajectory, frames):
         super(FrameIteratorIndices, self).__init__(trajectory)
         self._frames = []
@@ -342,20 +145,10 @@ class FrameIteratorIndices(FrameIteratorBase):
             frames = np.array(self.frames)[frame]
             return FrameIteratorIndices(self.trajectory, frames)
 
-    @property
-    def frames(self):
-        return self._frames
 
 
 class IOBase(object):
-    """Base class bundling common functionality for trajectory I/O.
 
-    .. versionchanged:: 0.8
-       Added context manager protocol.
-    """
-
-    #: dict with units of of *time* and *length* (and *velocity*, *force*,
-    #: ... for formats that support it)
     units = {'time': None, 'length': None, 'velocity': None}
 
     def convert_pos_from_native(self, x, inplace=True):
@@ -611,18 +404,11 @@ class IOBase(object):
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb):
-        # see http://docs.python.org/2/library/stdtypes.html#typecontextmanager
         self.close()
         return False  # do not suppress exceptions
 
 
 class _Readermeta(abc.ABCMeta):
-    """Automatic Reader registration metaclass
-
-    .. versionchanged:: 1.0.0
-       Added _format_hint functionality
-    """
-    # Auto register upon class creation
     def __init__(cls, name, bases, classdict):
         type.__init__(type, name, bases, classdict)  # pylint: disable=non-parent-init-called
         try:
@@ -635,39 +421,11 @@ class _Readermeta(abc.ABCMeta):
                 _READERS[fmt_name] = cls
 
                 if '_format_hint' in classdict:
-                    # isn't bound yet, so access __func__
                     _READER_HINTS[fmt_name] = classdict['_format_hint'].__func__
 
 
 class ProtoReader(IOBase, metaclass=_Readermeta):
-    """Base class for Readers, without a :meth:`__del__` method.
 
-    Extends :class:`IOBase` with most attributes and methods of a generic
-    Reader, with the exception of a :meth:`__del__` method. It should be used
-    as base for Readers that do not need :meth:`__del__`, especially since
-    having even an empty :meth:`__del__` might lead to memory leaks.
-
-    See the :ref:`Trajectory API` definition in
-    :mod:`MDAnalysis.coordinates.__init__` for the required attributes and
-    methods.
-
-    See Also
-    --------
-    :class:`ReaderBase`
-
-
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based
-    .. versionchanged:: 2.0.0
-       Now supports (un)pickle. Upon unpickling,
-       the current timestep is retained by reconstrunction.
-    .. versionchanged:: 2.8.0
-       the modification of coordinates was preserved
-       after serialization.
-    """
-
-    #: The appropriate Timestep class, e.g.
-    #: :class:`MDAnalysis.coordinates.xdrfile.XTC.Timestep` for XTC.
     _Timestep = Timestep
     _transformations: list
     _auxs: dict
@@ -675,8 +433,6 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
     n_frames: int
 
     def __init__(self):
-        # initialise list to store added auxiliary readers in
-        # subclasses should now call super
         self._auxs = {}
         self._transformations=[]
 
@@ -726,42 +482,20 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
 
     @property
     def dt(self) -> float:
-        """Time between two trajectory frames in picoseconds."""
-        return self.ts.dt
+        pass
 
     @property
     def totaltime(self) -> float:
-        """Total length of the trajectory
-
-        The time is calculated as ``(n_frames - 1) * dt``, i.e., we assume that
-        the first frame no time as elapsed. Thus, a trajectory with two frames will
-        be considered to have a length of a single time step `dt` and a
-        "trajectory" with a single frame will be reported as length 0.
-
-        """
-        return (self.n_frames - 1) * self.dt
+        pass
 
     @property
     def frame(self) -> int:
-        """Frame number of the current time step.
-
-        This is a simple short cut to :attr:`Timestep.frame`.
-        """
-        return self.ts.frame
+        pass
 
     @property
     def time(self):
-        """Time of the current frame in MDAnalysis time units (typically ps).
+        pass
 
-        This is either read straight from the Timestep, or calculated as
-        time = :attr:`Timestep.frame` * :attr:`Timestep.dt`
-        """
-        return self.ts.time
-
-    @property
-    def trajectory(self):
-        # Makes a reader effectively commpatible with a FrameIteratorBase
-        return self
 
     def Writer(self, filename, **kwargs):
         """A trajectory writer with the same properties as this trajectory."""
@@ -771,32 +505,10 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
             "https://github.com/MDAnalysis/mdanalysis/issues")
 
     def OtherWriter(self, filename, **kwargs):
-        """Returns a writer appropriate for *filename*.
-
-        Sets the default keywords *start*, *step* and *dt* (if
-        available). *n_atoms* is always set from :attr:`Reader.n_atoms`.
-
-
-        See Also
-        --------
-        :meth:`Reader.Writer` and :func:`MDAnalysis.Writer`
-
-        """
-        kwargs['n_atoms'] = self.n_atoms  # essential
-        kwargs.setdefault('start', self.frame)
-        try:
-            kwargs.setdefault('dt', self.dt)
-        except KeyError:
-            pass
-        return core.writer(filename, **kwargs)
+        pass
 
     @abc.abstractmethod
     def _read_next_timestep(self, ts=None):
-        # Example from DCDReader:
-        #     if ts is None:
-        #         ts = self.ts
-        #     ts.frame = self._read_next_frame(etc)
-        #     return ts
         ...
 
     def __iter__(self):
@@ -838,9 +550,7 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
             return self._read_frame_with_aux(frame)
         elif isinstance(frame, (list, np.ndarray)):
             if len(frame) != 0 and isinstance(frame[0], (bool, np.bool_)):
-                # Avoid having list of bools
                 frame = np.asarray(frame, dtype=bool)
-                # Convert bool array to int array
                 frame = np.arange(len(self))[frame]
             return FrameIteratorIndices(self, frame)
         elif isinstance(frame, slice):
@@ -858,12 +568,6 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
         """Move to *frame* and fill timestep with data."""
         raise TypeError("{0} does not support direct frame indexing."
                         "".format(self.__class__.__name__))
-        # Example implementation in the DCDReader:
-        # self._jump_to_frame(frame)
-        # ts = self.ts
-        # ts.frame = self._read_next_frame(ts._x, ts._y, ts._z,
-        #                                  ts.dimensions, 1)
-        # return ts
 
     def _read_frame_with_aux(self, frame):
         """Move to *frame*, updating ts with trajectory, transformations and auxiliary data."""
@@ -876,23 +580,7 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
         return ts
 
     def _sliced_iter(self, start, stop, step):
-        """Generator for slicing a trajectory.
-
-        *start* *stop* and *step* are 3 integers describing the slice.
-        Error checking is not done past this point.
-
-        A :exc:`NotImplementedError` is raised if random access to
-        frames is not implemented.
-        """
-        # override with an appropriate implementation e.g. using self[i] might
-        # be much slower than skipping steps in a next() loop
-        try:
-            for i in range(start, stop, step):
-                yield self._read_frame_with_aux(i)
-            self.rewind()
-        except TypeError:  # if _read_frame not implemented
-            errmsg = f"{self.__class__.__name__} does not support slicing."
-            raise TypeError(errmsg) from None
+        pass
 
     def check_slice_indices(self, start, stop, step):
         """Check frame indices are valid and clip to fit trajectory.
@@ -1056,12 +744,10 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
             natoms = self.n_atoms
             atom_numbers = np.arange(natoms)
 
-        # allocate output array in 'fac' order
         coordinates = np.empty((nframes, natoms, 3), dtype=np.float32)
         for i, ts in enumerate(self[start:stop:step]):
             coordinates[i, :] = ts.positions[atom_numbers]
 
-        # switch axes around
         default_order = 'fac'
         if order != default_order:
             try:
@@ -1078,7 +764,6 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
                 raise ValueError(errmsg)
         return coordinates
 
-# TODO: Change order of aux_spec and auxdata for 3.0 release, cf. Issue #3811
     def add_auxiliary(self,
                       aux_spec: Union[str, Dict[str, str]] = None,
                       auxdata: Union[str, AuxReader] = None,
@@ -1149,7 +834,6 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
             raise ValueError("No input `auxdata` specified, but it needs "
                              "to be provided.")
         if type(auxdata) not in list(_AUXREADERS.values()):
-            # i.e. if auxdata is a file, not an instance of an AuxReader
             reader_type = get_auxreader_for(auxdata)
             auxreader = reader_type(auxdata)
         else:
@@ -1157,221 +841,36 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
         auxreader.attach_auxiliary(self, aux_spec, format, **kwargs)
 
     def remove_auxiliary(self, auxname):
-        """Clear data and close the :class:`~MDAnalysis.auxiliary.base.AuxReader`
-        for the auxiliary *auxname*.
-
-        See Also
-        --------
-        :meth:`add_auxiliary`
-        """
-        aux = self._check_for_aux(auxname)
-        aux.close()
-        del aux
-        delattr(self.ts.aux, auxname)
+        pass
 
     @property
     def aux_list(self):
-        """ Lists the names of added auxiliary data. """
-        return self._auxs.keys()
+        pass
 
     def _check_for_aux(self, auxname):
-        """ Check for the existance of an auxiliary *auxname*. If present,
-        return the AuxReader; if not, raise ValueError
-        """
-        if auxname in self.aux_list:
-            return self._auxs[auxname]
-        else:
-            raise ValueError("No auxiliary named {name}".format(name=auxname))
+        pass
 
     def next_as_aux(self, auxname):
-        """ Move to the next timestep for which there is at least one step from
-        the auxiliary *auxname* within the cutoff specified in *auxname*.
-
-        This allows progression through the trajectory without encountering
-        ``NaN`` representative values (unless these are specifically part of the
-        auxiliary data).
-
-        If the auxiliary cutoff is not set, where auxiliary steps are less frequent
-        (``auxiliary.dt > trajectory.dt``), this allows progression at the
-        auxiliary pace (rounded to nearest timestep); while if the auxiliary
-        steps are more frequent, this will work the same as calling
-        :meth:`next()`.
-
-        See the :ref:`Auxiliary API`.
-
-        See Also
-        --------
-        :meth:`iter_as_aux`
-        """
-
-        aux = self._check_for_aux(auxname)
-        ts = self.ts
-        # catch up auxiliary if it starts earlier than trajectory
-        while aux.step_to_frame(aux.step + 1, ts) is None:
-            next(aux)
-        # find the next frame that'll have a representative value
-        next_frame = aux.next_nonempty_frame(ts)
-        if next_frame is None:
-            # no more frames with corresponding auxiliary values; stop iteration
-            raise StopIteration
-        # some readers set self._frame to -1, rather than self.frame, on
-        # _reopen; catch here or doesn't read first frame
-        while self.frame != next_frame or getattr(self, '_frame', 0) == -1:
-            # iterate trajectory until frame is reached
-            ts = self.next()
-        return ts
+        pass
 
     def iter_as_aux(self, auxname):
-        """Iterate through timesteps for which there is at least one assigned
-        step from the auxiliary *auxname* within the cutoff specified in *auxname*.
-
-        See Also
-        --------
-        :meth:`next_as_aux`
-        :meth:`iter_auxiliary`
-        """
-        aux = self._check_for_aux(auxname)
-        self._reopen()
-        aux._restart()
-        while True:
-            try:
-                yield self.next_as_aux(auxname)
-            except StopIteration:
-                return
+        pass
 
     def iter_auxiliary(self, auxname, start=None, stop=None, step=None,
                        selected=None):
-        """ Iterate through the auxiliary *auxname* independently of the trajectory.
-
-        Will iterate over the specified steps of the auxiliary (defaults to all
-        steps). Allows to access all values in an auxiliary, including those out
-        of the time range of the trajectory, without having to also iterate
-        through the trajectory.
-
-        After interation, the auxiliary will be repositioned at the current step.
-
-        Parameters
-        ----------
-        auxname : str
-            Name of the auxiliary to iterate over.
-        (start, stop, step) : optional
-            Options for iterating over a slice of the auxiliary.
-        selected : lst | ndarray, optional
-            List of steps to iterate over.
-
-        Yields
-        ------
-        :class:`~MDAnalysis.auxiliary.base.AuxStep` object
-
-        See Also
-        --------
-        :meth:`iter_as_aux`
-        """
-        aux = self._check_for_aux(auxname)
-        if selected is not None:
-            selection = selected
-        else:
-            selection = slice(start, stop, step)
-        for i in aux[selection]:
-            yield i
-        aux.read_ts(self.ts)
+        pass
 
     def get_aux_attribute(self, auxname, attrname):
-        """Get the value of *attrname* from the auxiliary *auxname*
-
-        Parameters
-        ----------
-        auxname : str
-            Name of the auxiliary to get value for
-        attrname : str
-            Name of gettable attribute in the auxiliary reader
-
-        See Also
-        --------
-        :meth:`set_aux_attribute`
-        """
-        aux = self._check_for_aux(auxname)
-        return getattr(aux, attrname)
+        pass
 
     def set_aux_attribute(self, auxname, attrname, new):
-        """ Set the value of *attrname* in the auxiliary *auxname*.
-
-        Parameters
-        ----------
-        auxname : str
-            Name of the auxiliary to alter
-        attrname : str
-            Name of settable attribute in the auxiliary reader
-        new
-            New value to try set *attrname* to
-
-        See Also
-        --------
-        :meth:`get_aux_attribute`
-        :meth:`rename_aux` - to change the *auxname* attribute
-        """
-        aux = self._check_for_aux(auxname)
-        if attrname == 'auxname':
-            self.rename_aux(auxname, new)
-        else:
-            setattr(aux, attrname, new)
+        pass
 
     def rename_aux(self, auxname, new):
-        """ Change the name of the auxiliary *auxname* to *new*.
-
-        Provided there is not already an auxiliary named *new*, the auxiliary
-        name will be changed in ts.aux namespace, the trajectory's
-        list of added auxiliaries, and in the auxiliary reader itself.
-
-        Parameters
-        ----------
-        auxname : str
-             Name of the auxiliary to rename
-        new : str
-             New name to try set
-
-        Raises
-        ------
-        ValueError
-             If the name *new* is already in use by an existing auxiliary.
-        """
-        aux = self._check_for_aux(auxname)
-        if new in self.aux_list:
-            raise ValueError("Auxiliary data with name {name} already "
-                             "exists".format(name=new))
-        aux.auxname = new
-        self._auxs[new] = self._auxs.pop(auxname)
-        setattr(self.ts.aux, new, self.ts.aux[auxname])
-        delattr(self.ts.aux, auxname)
+        pass
 
     def get_aux_descriptions(self, auxnames=None):
-        """Get descriptions to allow reloading the specified auxiliaries.
-
-        If no auxnames are provided, defaults to the full list of added
-        auxiliaries.
-
-        Passing the resultant description to ``add_auxiliary()`` will allow
-        recreation of the auxiliary. e.g., to duplicate all auxiliaries into a
-        second trajectory::
-
-           descriptions = trajectory_1.get_aux_descriptions()
-           for aux in descriptions:
-               trajectory_2.add_auxiliary(**aux)
-
-
-        Returns
-        -------
-        list
-            List of dictionaries of the args/kwargs describing each auxiliary.
-
-        See Also
-        --------
-        :meth:`MDAnalysis.auxiliary.base.AuxReader.get_description`
-        """
-        if not auxnames:
-            auxnames = self.aux_list
-        descriptions = [self._auxs[aux].get_description() for aux in auxnames]
-        return descriptions
+        pass
 
     @property
     def transformations(self):
@@ -1447,8 +946,6 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
             self.ts = self._apply_transformations(self.ts)
 
 
-        # call reader here to apply the newly added transformation on the
-        # current loaded frame?
 
     def _apply_transformations(self, ts):
         """Applies all the transformations given by the user """
@@ -1460,33 +957,6 @@ class ProtoReader(IOBase, metaclass=_Readermeta):
 
 
 class ReaderBase(ProtoReader):
-    """Base class for trajectory readers that extends :class:`ProtoReader` with a
-    :meth:`__del__` method.
-
-    New Readers should subclass :class:`ReaderBase` and properly implement a
-    :meth:`close` method, to ensure proper release of resources (mainly file
-    handles). Readers that are inherently safe in this regard should subclass
-    :class:`ProtoReader` instead.
-
-    See the :ref:`Trajectory API` definition in for the required attributes and
-    methods.
-
-    See Also
-    --------
-    :class:`ProtoReader`
-
-
-    .. versionchanged:: 0.11.0
-       Most of the base Reader class definitions were offloaded to
-       :class:`ProtoReader` so as to allow the subclassing of ReaderBases without a
-       :meth:`__del__` method.  Created init method to create common
-       functionality, all ReaderBase subclasses must now :func:`super` through this
-       class.  Added attribute :attr:`_ts_kwargs`, which is created in init.
-       Provides kwargs to be passed to :class:`Timestep`
-    .. versionchanged:: 1.0
-       Removed deprecated flags functionality, use convert_units kwarg instead
-
-    """
     @store_init_arguments
     def __init__(self, filename, convert_units=True, **kwargs):
         super(ReaderBase, self).__init__()
@@ -1529,10 +999,7 @@ class ReaderBase(ProtoReader):
 
         if self.transformations:
             new.add_transformations(*self.transformations)
-        # seek the new reader to the same frame we started with
         new[self.ts.frame]
-        # then copy over the current Timestep in case it has
-        # been modified since initial load
         new.ts = self.ts.copy()
         for auxname, auxread in self._auxs.items():
             new.add_auxiliary(auxname, auxread.copy())
@@ -1545,18 +1012,13 @@ class ReaderBase(ProtoReader):
 
 
 class _Writermeta(type):
-    # Auto register this format upon class creation
     def __init__(cls, name, bases, classdict):
         type.__init__(type, name, bases, classdict)
         try:
-            # grab the string which describes this format
-            # could be either 'PDB' or ['PDB', 'ENT'] for multiple formats
             fmt = asiterable(classdict['format'])
         except KeyError:
-            # not required however
             pass
         else:
-            # does the Writer support single and multiframe writing?
             single = classdict.get('singleframe', True)
             multi = classdict.get('multiframe', False)
 
@@ -1571,17 +1033,6 @@ class _Writermeta(type):
 
 
 class WriterBase(IOBase, metaclass=_Writermeta):
-    """Base class for trajectory writers.
-
-    See :ref:`Trajectory API` definition in for the required attributes and
-    methods.
-
-
-    .. versionchanged:: 2.0.0
-       Deprecated :func:`write_next_timestep` has now been removed, please use
-       :func:`write` instead.
-
-    """
 
     def convert_dimensions_to_unitcell(self, ts, inplace=True):
         """Read dimensions from timestep *ts* and return appropriate unitcell.
@@ -1589,8 +1040,6 @@ class WriterBase(IOBase, metaclass=_Writermeta):
         The default is to return ``[A,B,C,alpha,beta,gamma]``; if this
         is not appropriate then this method has to be overriden.
         """
-        # override if the native trajectory format does NOT use
-        # [A,B,C,alpha,beta,gamma]
         if ts.dimensions is None:
             lengths, angles = np.zeros(3), np.zeros(3)
         else:
@@ -1627,8 +1076,6 @@ class WriterBase(IOBase, metaclass=_Writermeta):
         try:
             return "< {0!s} {1!r} for {2:d} atoms >".format(self.__class__.__name__, self.filename, self.n_atoms)
         except (TypeError, AttributeError):
-            # no trajectory loaded yet or a Writer that does not need e.g.
-            # self.n_atoms
             return "< {0!s} {1!r} >".format(self.__class__.__name__, self.filename)
 
     def has_valid_coordinates(self, criteria, x):
@@ -1654,24 +1101,6 @@ class WriterBase(IOBase, metaclass=_Writermeta):
 
 
 class SingleFrameReaderBase(ProtoReader):
-    """Base class for Readers that only have one frame.
-
-    To use this base class, define the method :meth:`_read_first_frame` to
-    read from file `self.filename`.  This should populate the attribute
-    `self.ts` with a :class:`Timestep` object.
-
-    .. versionadded:: 0.10.0
-    .. versionchanged:: 0.11.0
-       Added attribute "_ts_kwargs" for subclasses
-       Keywords "dt" and "time_offset" read into _ts_kwargs
-    .. versionchanged:: 2.2.0
-       Calling `__iter__` now rewinds the reader before yielding a
-       :class:`Timestep` object (fixing behavior that was not
-       well defined previously).
-    .. versionchanged:: 2.10.0
-       Fixed a typo in the attribute assignment (`self.atom` → `self.atoms`),
-       which may affect subclasses relying on this value.
-    """
     _err = "{0} only contains a single frame"
 
     @store_init_arguments
@@ -1717,14 +1146,11 @@ class SingleFrameReaderBase(ProtoReader):
         new.ts = self.ts.copy()
         for auxname, auxread in self._auxs.items():
             new.add_auxiliary(auxname, auxread.copy())
-        # since the transformations have already been applied to the frame
-        # simply copy the property
         new.transformations = self.transformations
 
         return new
 
     def _read_first_frame(self):  # pragma: no cover
-        # Override this in subclasses to create and fill a Timestep
         pass
 
     def rewind(self):
@@ -1754,9 +1180,6 @@ class SingleFrameReaderBase(ProtoReader):
         return self.ts
 
     def close(self):
-        # all single frame readers should use context managers to access
-        # self.filename. Explicitly setting it to the null action in case
-        # the IOBase.close method is ever changed from that.
         pass
 
     def add_transformations(self, *transformations):
@@ -1786,10 +1209,6 @@ class SingleFrameReaderBase(ProtoReader):
         --------
         :mod:`MDAnalysis.transformations`
         """
-        #Overrides :meth:`~MDAnalysis.coordinates.base.ProtoReader.add_transformations`
-        #to avoid unintended behaviour where the coordinates of each frame are transformed
-        #multiple times when iterating over the trajectory.
-        #In this method, the trajectory is modified all at once and once only.
 
         super(SingleFrameReaderBase, self).add_transformations(*transformations)
         for transform in self.transformations:
@@ -1797,29 +1216,19 @@ class SingleFrameReaderBase(ProtoReader):
 
     def _apply_transformations(self, ts):
         """ Applies the transformations to the timestep."""
-        # Overrides :meth:`~MDAnalysis.coordinates.base.ProtoReader.add_transformations`
-        # to avoid applying the same transformations multiple times on each frame
 
         return ts
 
 
 def range_length(start, stop, step):
     if (step > 0 and start < stop):
-        # We go from a lesser number to a larger one.
         return int(1 + (stop - 1 - start) // step)
     elif (step < 0 and start > stop):
-        # We count backward from a larger number to a lesser one.
         return int(1 + (start - 1 - stop) // (-step))
     else:
-        # The range is empty.
         return 0
 
-# Verbatim copy of code from converters/base.py
-# Needed to avoid circular imports before removal in
-# MDAnalysis 3.0.0
-# Remove in 3.0.0
 class _Convertermeta(type):
-    # Auto register upon class creation
     def __init__(cls, name, bases, classdict):
         type.__init__(type, name, bases, classdict)
         try:
@@ -1832,18 +1241,7 @@ class _Convertermeta(type):
                 _CONVERTERS[f] = cls
 
 
-# Verbatim copy of code from converters/base.py
-# Needed to avoid circular imports before removal in
-# MDAnalysis 3.0.0
-# Remove in 3.0.0
 class ConverterBase(IOBase, metaclass=_Convertermeta):
-    """Base class for converting to other libraries.
-
-    .. deprecated:: 2.7.0
-        This class has been moved to
-        :class:`MDAnalysis.converters.base.ConverterBase` and will be removed
-        from :mod:`MDAnalysis.coordinates.base` in 3.0.0.
-    """
 
     def __init_subclass__(cls):
         wmsg = ("ConverterBase moved from coordinates.base."
@@ -1859,45 +1257,6 @@ class ConverterBase(IOBase, metaclass=_Convertermeta):
         raise NotImplementedError
 
 class StreamReaderBase(ReaderBase):
-    """Base class for readers that read a continuous stream of data.
-
-    This class is designed for readers that process continuous data streams,
-    such as live feeds from simulations. Unlike traditional trajectory readers
-    that can randomly access frames, streaming readers have fundamental constraints:
-
-    - **No random access**: Cannot seek to arbitrary frames (no ``traj[5]``)
-    - **Forward-only**: Can only iterate sequentially through frames
-    - **No length**: Total number of frames is unknown until stream ends
-    - **No rewinding**: Cannot restart or rewind the stream
-    - **No copying**: Cannot create independent copies of the reader
-    - **No reopening**: Cannot restart iteration once stream is consumed
-    - **No timeseries**: Cannot use ``timeseries()`` or bulk data extraction
-    - **No writers**: Cannot create ``Writer()`` or ``OtherWriter()`` instances
-    - **No pickling**: Cannot serialize reader instances (limits multiprocessing)
-    - **No StreamWriterBase**: No complementary Writer class available for streaming data
-
-
-    The reader raises :exc:`RuntimeError` for operations that require random
-    access or rewinding, including ``rewind()``, ``copy()``, ``timeseries()``,
-    ``Writer()``, ``OtherWriter()``, and ``len()``. Only slice notation is supported for iteration.
-
-    Parameters
-    ----------
-    filename : str or file-like
-        Source of the streaming data
-    convert_units : bool, optional
-        Whether to convert units from native to MDAnalysis units (default: True)
-    **kwargs
-        Additional keyword arguments passed to the parent ReaderBase
-
-    See Also
-    --------
-    StreamFrameIteratorSliced : Iterator for stepped streaming access
-    ReaderBase : Base class for standard trajectory readers
-
-
-    .. versionadded:: 2.10.0 
-    """
 
     def __init__(self, filename, convert_units=True, **kwargs):
         super(StreamReaderBase, self).__init__(
@@ -1909,12 +1268,8 @@ class StreamReaderBase(ReaderBase):
         self._frame = -1
 
     def _read_next_timestep(self):
-        # No rewinding- to both load the first frame after  __init__
-        # and access it again during iteration, we need to store first ts in mem
         if not self._init_scope and self._frame == -1:
             self._frame += 1
-            # can't simply return the same ts again- transformations would be applied twice
-            # instead, return the pre-transformed copy
             return self._first_ts
 
         ts = self._read_frame(self._frame + 1)
@@ -1956,7 +1311,6 @@ class StreamReaderBase(ReaderBase):
         try:
             ts = self._read_next_timestep()
         except (EOFError, IOError):
-            # Don't rewind here like we normally would
             raise StopIteration from None
         else:
             for auxname, reader in self._auxs.items():
@@ -1983,7 +1337,6 @@ class StreamReaderBase(ReaderBase):
             )
         )
 
-    # Incompatible methods
     def copy(self):
         """Reader copying is not supported for streaming trajectories.
         
@@ -2242,59 +1595,20 @@ class StreamReaderBase(ReaderBase):
 
 
 class StreamFrameIteratorSliced(FrameIteratorBase):
-    """Iterator for sliced frames in a streamed trajectory.
-    
-    Created when slicing a streaming trajectory with a step parameter 
-    (e.g., ``trajectory[::n]``). Reads every nth frame from the continuous 
-    stream, discarding intermediate frames for performance.
-    
-    This differs from iterating over all frames (``trajectory[:]``) which uses
-    :class:`FrameIteratorAll` and processes every frame sequentially without 
-    skipping.
-    
-    Streaming constraints apply to the sliced iterator:
-    
-    - Frames cannot be accessed randomly (no indexing support)
-    - The total number of frames is unknown until streaming ends  
-    - Rewinding or restarting iteration is not possible
-    - Only forward iteration with a fixed step size is supported
-    
-    Parameters
-    ----------
-    trajectory : StreamReaderBase
-        The streaming trajectory reader to iterate over. Must be a 
-        stream-based reader that supports continuous data reading.
-    step : int
-        Step size for iteration. Must be a positive integer. A step 
-        of 1 reads every frame, step of 2 reads every other frame, etc.
-        
-    See Also
-    --------
-    StreamReaderBase
-    FrameIteratorBase
-
-
-    .. versionadded:: 2.10.0
-    """
 
     def __init__(self, trajectory, step):
         super().__init__(trajectory)
         self._step = step
 
     def __iter__(self):
-        # Calling reopen tells reader
-        # it can't be reopened again
         self.trajectory._reopen()
         return self
 
     def __next__(self):
         try:
-            # Burn the timesteps until we reach the desired step
-            # Don't use next() to avoid unnecessary transformations
             while (self.trajectory._frame + 1) % self._step != 0:
                 self.trajectory._read_next_timestep()
         except (EOFError, IOError):
-            # Don't rewind here like we normally would
             raise StopIteration from None
 
         return self.trajectory.next()
@@ -2309,16 +1623,4 @@ class StreamFrameIteratorSliced(FrameIteratorBase):
 
     @property
     def step(self):
-        """The step size for sliced frame iteration.
-        
-        Returns the step interval used when iterating through frames in a 
-        streaming trajectory. For example, a step of 2 means every second 
-        frame is processed, while a step of 1 processes every frame.
-        
-        Returns
-        -------
-        int
-            Step size for iteration. Always a positive integer greater than 0.
-            
-        """
-        return self._step
+        pass

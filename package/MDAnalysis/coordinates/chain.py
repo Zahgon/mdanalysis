@@ -1,45 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""\
-ChainReader --- :mod:`MDAnalysis.coordinates.chain`
-===================================================
-
-The :class:`ChainReader` is used by MDAnalysis internally to represent multiple
-trajectories as one virtual trajectory. Users typically do not need to use the
-:class:`ChainReader` explicitly and the following documentation is primarily of
-interest to developers.
-
-.. autoclass:: ChainReader
-   :members:
-
-   .. automethod:: _get_local_frame
-   .. automethod:: _apply
-   .. automethod:: _get
-   .. automethod:: _get_same
-   .. automethod:: _read_frame
-
-"""
 import warnings
 
 import os.path
@@ -103,7 +62,6 @@ def filter_times(times, dt):
     [1, 2, 3]
 
     """
-    # Special cases
     if len(times) == 1:
         return [
             0,
@@ -124,7 +82,6 @@ def filter_times(times, dt):
             len(times) - 1,
         ]
 
-    # more then 2 unique time entries
 
     used_idx = [
         0,
@@ -141,7 +98,6 @@ def filter_times(times, dt):
         elif middle[0] <= first[1]:
             used_idx.append(i)
 
-    # take care of first special case
     if times[-2][1] <= times[-1][1]:
         used_idx.append(len(times) - 1)
 
@@ -175,62 +131,6 @@ def check_allowed_filetypes(readers, allowed):
 
 
 class ChainReader(base.ReaderBase):
-    """Reader that concatenates multiple trajectories on the fly.
-
-    The :class:`ChainReader` is used by MDAnalysis internally to
-    represent multiple trajectories as one virtual trajectory. Users
-    typically do not need to use the :class:`ChainReader` explicitly.
-
-    Chainreader can also handle a continuous trajectory split over several
-    files. To use this pass the ``continuous == True`` keyword argument.
-    Setting ``continuous=True`` will make the reader choose frames from the set
-    of trajectories in such a way that the trajectory appears to be as
-    continuous in time as possible, i.e. that time is strictly monotonically
-    increasing. This means that there will be no duplicate time frames and no
-    jumps backwards in time. However, there can be gaps in time (e.g., multiple
-    time steps can appear to be missing). Ultimately, it is the user's
-    responsibility to ensure that the input trajectories can be virtually
-    stitched together in a meaningful manner. As an example take the following
-    trajectory that is split into three parts. The column represents the time
-    and the trajectory segments overlap. With the continuous chainreader only
-    the frames marked with a + will be read.
-
-    ::
-
-        part01:  ++++--
-        part02:      ++++++-
-        part03:            ++++++++
-
-    .. warning::
-
-        The order in which trajectories are given to the chainreader can change
-        what frames are used with the continuous option.
-
-    The default chainreader will read all frames. The continuous option is
-    currently only supported for XTC, TRR, and LAMMPSDUMP files.
-
-    Notes
-    -----
-    The trajectory API attributes exist but most of them only reflect the first
-    trajectory in the list; :attr:`ChainReader.n_frames`,
-    :attr:`ChainReader.n_atoms`, and :attr:`ChainReader.fixed` are properly
-    set, though
-
-
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based
-    .. versionchanged:: 0.13.0
-       :attr:`time` now reports the time summed over each trajectory's
-       frames and individual :attr:`dt`.
-    .. versionchanged:: 0.19.0
-       added ``continuous`` trajectory option
-    .. versionchanged:: 0.19.0
-       limit output of __repr__
-    .. versionchanged:: 2.0.0
-       Now ChainReader can be (un)pickled. Upon unpickling,
-       current timestep is retained.
-
-    """
 
     format = "CHAIN"
 
@@ -289,15 +189,12 @@ class ChainReader(base.ReaderBase):
         )
 
         filenames = asiterable(filenames)
-        # Override here because single frame readers handle this argument as a
-        # kwarg to a timestep which behaves differently if dt is present or not.
         if dt is not None:
             kwargs["dt"] = dt
         self.readers = [
             core.reader(filename, convert_units=convert_units, **kwargs)
             for filename in filenames
         ]
-        # Iterate through all filenames, appending NoneType None for ndarrays
         self.filenames = []
         for fn in filenames:
             if isinstance(fn, np.ndarray):
@@ -308,33 +205,19 @@ class ChainReader(base.ReaderBase):
                 self.filenames.append(fn)
         self.filenames = np.array(self.filenames)
 
-        # pointer to "active" trajectory index into self.readers
         self.__active_reader_index = 0
 
         self.skip = skip
         self.n_atoms = self._get_same("n_atoms")
 
-        # Translation between virtual frames and frames in individual
-        # trajectories. Assumes that individual trajectories i contain frames
-        # that can be addressed with an index 0 <= f < n_frames[i]
 
-        # Build a map of frames: ordered list of starting virtual frames; the
-        # index i into this list corresponds to the index into self.readers
-        #
-        # For virtual frame 0 <= k < sum(n_frames) find corresponding
-        # trajectory i and local frame f (i.e. readers[i][f] will correspond to
-        # ChainReader[k]).
-        # build map 'start_frames', which is used by _get_local_frame()
         n_frames = self._get("n_frames")
-        # [0]: frames are 0-indexed internally
-        # (see Timestep.check_slice_indices())
         self._start_frames = np.cumsum([0] + n_frames)
 
         self.n_frames = np.sum(n_frames)
         self.dts = np.array(self._get("dt"))
         self.total_times = self.dts * n_frames
 
-        # calculate new start_frames to have a time continuous trajectory.
         if continuous:
             check_allowed_filetypes(
                 self.readers, ["XTC", "TRR", "LAMMPSDUMP", "TRC"]
@@ -344,18 +227,10 @@ class ChainReader(base.ReaderBase):
                     "ChainReader: Need at least two frames in "
                     "every trajectory with continuous=True"
                 )
-            # TODO: allow floating point precision in dt check
             dt = self._get_same("dt")
             n_frames = np.asarray(self._get("n_frames"))
             self.dts = np.ones(self.dts.shape) * dt
 
-            # the sorting needs to happen on two levels. The first major level
-            # is by start times and the second is by end times.
-            # The second level of sorting is needed for cases like:
-            # [0 1 2 3 4 5 6 7 8 9] [0 1 2 4]
-            # to
-            # [0 1 2 4] [0 1 2 3 4 5 6 7 8 9]
-            # after that sort the chain reader will work
             times = []
             for r in self.readers:
                 r[0]
@@ -363,13 +238,11 @@ class ChainReader(base.ReaderBase):
                 r[-1]
                 end = r.ts.time
                 times.append((start, end))
-            # sort step
             sort_idx = multi_level_argsort(times)
             self.readers = [self.readers[i] for i in sort_idx]
             self.filenames = self.filenames[sort_idx]
             self.total_times = self.dts * n_frames[sort_idx]
 
-            # filter step: remove indices if we have complete overlap
             if len(self.readers) > 1:
                 used_idx = filter_times(np.array(times)[sort_idx], dt)
 
@@ -377,7 +250,6 @@ class ChainReader(base.ReaderBase):
                 self.filenames = self.filenames[used_idx]
                 self.total_times = self.dts[used_idx] * n_frames[used_idx]
 
-            # rebuild lookup table
             sf = [
                 0,
             ]
@@ -392,7 +264,6 @@ class ChainReader(base.ReaderBase):
                         "Missing frame in continuous chain", UserWarning
                     )
 
-                # check for interleaving
                 r1[1]
                 if r1_start_time < start_time < r1.time:
                     raise RuntimeError(
@@ -400,7 +271,6 @@ class ChainReader(base.ReaderBase):
                         "with continuous=True."
                     )
 
-                # find end where trajectory was restarted from
                 for ts in r1[::-1]:
                     if ts.time < start_time:
                         break
@@ -413,22 +283,12 @@ class ChainReader(base.ReaderBase):
             self.n_frames = n_frames
             self._sf = sf
 
-        # make sure that iteration always yields frame 0
-        # rewind() also sets self.ts
         self.ts = None
         self.rewind()
 
     @staticmethod
     def _format_hint(thing):
-        """Can ChainReader read the object *thing*
-
-        .. versionadded:: 1.0.0
-        """
-        return (
-            not isinstance(thing, np.ndarray)
-            and util.iterable(thing)
-            and not util.isstream(thing)
-        )
+        pass
 
     def _get_local_frame(self, k) -> Tuple[int, int]:
         """Find trajectory index and trajectory frame for chained frame `k`.
@@ -463,28 +323,21 @@ class ChainReader(base.ReaderBase):
         """
         if k < 0:
             raise IndexError("Virtual (chained) frames must be >= 0")
-        # trajectory index i
         i = bisect.bisect_right(self._start_frames, k) - 1
         if i < 0:
             raise IndexError(
                 "Cannot find trajectory for virtual frame {0:d}".format(k)
             )
-        # local frame index f in trajectory i (frame indices are 0-based)
         f = k - self._start_frames[i]
         return i, f
 
     def __getstate__(self):
         state = self.__dict__.copy()
-        #  save ts temporarily otherwise it will be changed during rewinding.
         state["ts"] = self.ts.__deepcopy__()
 
-        #  the ts.frame of each reader is set to the chained frame index during
-        #  iteration, thus we need to rewind the readers that have been used.
-        #  PR #2723
         for reader in state["readers"][: self.__active_reader_index + 1]:
             reader.rewind()
 
-        #  retrieve the current ts
         self.ts = state["ts"]
         return state
 
@@ -492,7 +345,6 @@ class ChainReader(base.ReaderBase):
         self.__dict__.update(state)
         self.ts.frame = self.__current_frame
 
-    # methods that can change with the current reader
     def convert_time_from_native(self, t):
         return self.active_reader.convert_time_from_native(t)
 
@@ -505,21 +357,11 @@ class ChainReader(base.ReaderBase):
     def convert_pos_to_native(self, x):
         return self.active_reader.convert_pos_to_native(x)
 
-    # attributes that can change with the current reader
-    # TODO: check that skip_timestep is still supported in all readers
-    #       or should this be removed?
-    @property
-    def skip_timestep(self):
-        return self.active_reader.skip_timestep
 
-    @property
-    def delta(self):
-        return self.active_reader.delta
 
     @property
     def periodic(self):
-        """:attr:`periodic` attribute of the currently read trajectory"""
-        return self.active_reader.periodic
+        pass
 
     @property
     def units(self):
@@ -528,28 +370,15 @@ class ChainReader(base.ReaderBase):
 
     @property
     def compressed(self):
-        """:attr:`compressed` attribute of the currently read trajectory"""
-        try:
-            return self.active_reader.compressed
-        except AttributeError:
-            return None
+        pass
 
     @property
     def frame(self):
-        """Cumulative frame number of the current time step."""
-        return self.ts.frame
+        pass
 
     @property
     def time(self):
-        """Cumulative time of the current frame in MDAnalysis time units (typically ps)."""
-        # Before 0.13 we had to distinguish between enforcing a common dt or
-        #  summing over each reader's times.
-        # Now each reader is either already instantiated with a common dt, or
-        #  left at its default dt. In any case, we sum over individual times.
-        trajindex, subframe = self._get_local_frame(self.frame)
-        return (
-            self.total_times[:trajindex].sum() + subframe * self.dts[trajindex]
-        )
+        pass
 
     def _apply(self, method, **kwargs):
         """Execute `method` with `kwargs` for all readers."""
@@ -592,7 +421,6 @@ class ChainReader(base.ReaderBase):
 
     def __activate_reader(self, i):
         """Make reader `i` the active reader."""
-        # private method, not to be used by user to avoid a total mess
         if not (0 <= i < len(self.readers)):
             raise IndexError(
                 "Reader index must be 0 <= i < {0:d}".format(len(self.readers))
@@ -602,8 +430,7 @@ class ChainReader(base.ReaderBase):
 
     @property
     def active_reader(self):
-        """Reader instance from which frames are currently being read."""
-        return self.readers[self.__active_reader_index]
+        pass
 
     def _read_frame(self, frame):
         """Position trajectory at frame index `frame` and
@@ -624,10 +451,8 @@ class ChainReader(base.ReaderBase):
 
         """
         i, f = self._get_local_frame(frame)
-        # seek to (1) reader i and (2) frame f in trajectory i
         self.__activate_reader(i)
         self.active_reader[f]  # rely on reader to implement __getitem__()
-        # update Timestep
         self.ts = self.active_reader.ts
         self.ts.frame = frame  # continuous frames, 0-based
         self.__current_frame = frame

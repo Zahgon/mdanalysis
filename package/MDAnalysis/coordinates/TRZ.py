@@ -1,50 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-# TRZ Reader written by Richard J. Gowers (2013)
 
-"""TRZ trajectory I/O  --- :mod:`MDAnalysis.coordinates.TRZ`
-============================================================
-
-Classes to read `IBIsCO`_ / `YASP`_ TRZ binary trajectories, including
-coordinates, velocities and more (see attributes of the :class:`Timestep`).
-
-Data are read and written in binary representation but because this depends on
-the machine hardware architecture, MDAnalysis *always* reads and writes TRZ
-trajectories in *little-endian* byte order.
-
-.. _IBIsCO: https://onlinelibrary.wiley.com/doi/full/10.1002/jcc.21717
-.. _YASP: https://www.sciencedirect.com/science/article/abs/pii/0010465593901442
-
-Classes
--------
-
-.. autoclass:: TRZReader
-   :members:
-
-.. autoclass:: TRZWriter
-   :members:
-
-"""
 import warnings
 import numpy as np
 import os
@@ -59,37 +13,6 @@ from .core import triclinic_box, triclinic_vectors
 
 
 class TRZReader(base.ReaderBase):
-    """Reads an IBIsCO or YASP trajectory file
-
-    Attributes
-    ----------
-    ts : timestep.Timestep
-         :class:`~MDAnalysis.coordinates.timestep.Timestep` object containing
-         coordinates of current frame
-
-    Note
-    ----
-    Binary TRZ trajectories are *always* assumed to be written in
-    *little-endian* byte order and are read as such.
-
-
-    .. versionchanged:: 0.11.0
-       Frames now 0-based instead of 1-based.
-       Extra data (Temperature, Energies, Pressures, etc) now read
-       into ts.data dictionary.
-       Now passes a weakref of self to ts (ts._reader).
-    .. versionchanged:: 1.0.1
-       Now checks for the correct `n_atoms` on reading
-       and can raise :exc:`ValueError`.
-    .. versionchanged:: 2.1.0
-       TRZReader now returns a default :attr:`dt` of 1.0 when it cannot be
-       obtained from the difference between two frames.
-    .. versionchanged:: 2.3.0
-       _frame attribute moved to `ts.data` dictionary.
-    .. deprecated:: 2.7.0
-       The TRZ Reader and Writer are deprecated as of version 2.7.0
-       and will be removed in version 3.0.0.
-    """
 
     format = "TRZ"
 
@@ -134,7 +57,6 @@ class TRZReader(base.ReaderBase):
                            reader=self,
                            **self._ts_kwargs)
 
-        # structured dtype of a single trajectory frame
         readarg = str(n_atoms) + '<f4'
         frame_contents = [
             ('p1', '<i4'),
@@ -230,7 +152,6 @@ class TRZReader(base.ReaderBase):
         except IndexError: # Raises indexerror if data has no data (EOF)
             raise IOError from None
         else:
-            # Convert things read into MDAnalysis' native formats (nm -> angstroms)
             if self.convert_units:
                 self.convert_pos_from_native(self.ts._pos)
                 if self.ts.dimensions is not None:
@@ -241,80 +162,28 @@ class TRZReader(base.ReaderBase):
 
     @property
     def n_atoms(self):
-        """Number of atoms in a frame"""
-        return self._n_atoms
+        pass
 
     @property
     @cached('n_frames')
     def n_frames(self):
-        """Total number of frames in a trajectory"""
-        try:
-            return self._read_trz_n_frames(self.trzfile)
-        except IOError:
-            return 0
+        pass
 
     def _read_trz_n_frames(self, trzfile):
-        """Uses size of file and dtype information to determine how many frames exist
-
-        .. versionchanged:: 0.9.0
-           Now is based on filesize rather than reading entire file
-        """
-        fsize = os.fstat(trzfile.fileno()).st_size  # size of file in bytes
-
-        if not (fsize - self._headerdtype.itemsize) % self._dtype.itemsize == 0:
-            raise IOError("Trajectory has incomplete frames")  # check that division is sane
-
-        nframes = int((fsize - self._headerdtype.itemsize) / self._dtype.itemsize)  # returns long int otherwise
-
-        return nframes
+        pass
 
     def _get_dt(self):
-        """The amount of time between frames in ps
-
-        Assumes that this step is constant (ie. 2 trajectories with different
-        steps haven't been stitched together).
-        Returns ``AttributeError`` in case of ``StopIteration``
-        (which makes :attr:`dt` return 1.0).
-
-        .. versionchanged:: 2.1.0
-           Now returns an ``AttributeError`` if dt can't be obtained from the
-           time difference between two frames.
-        """
-        curr_frame = self.ts.frame
-        try:
-            t0 = self.ts.time
-            self.next()
-            t1 = self.ts.time
-            dt = t1 - t0
-        except StopIteration:
-            raise AttributeError
-        else:
-            return dt
-        finally:
-            self._read_frame(curr_frame)
+        pass
 
     @property
     @cached('delta')
     def delta(self):
-        """MD integration timestep"""
-        return self.dt / self.skip_timestep
+        pass
 
     @property
     @cached('skip_timestep')
     def skip_timestep(self):
-        """Timesteps between trajectory frames"""
-        curr_frame = self.ts.frame
-        try:
-            t0 = self.ts.data['frame']
-            self.next()
-            t1 = self.ts.data['frame']
-            skip_timestep = t1 - t0
-        except StopIteration:
-            return 0
-        else:
-            return skip_timestep
-        finally:
-            self._read_frame(curr_frame)
+        pass
 
     def _read_frame(self, frame):
         """Move to *frame* and fill timestep with data.
@@ -340,9 +209,6 @@ class TRZReader(base.ReaderBase):
         maxi_l = seeksize + 1
 
         if seeksize > maxi_l:
-            # Workaround for seek not liking long ints
-            # On python 3 this branch will never be used as we defined maxi_l
-            # greater than seeksize.
             framesize = long(framesize)
             seeksize = framesize * nframes
 
@@ -371,7 +237,6 @@ class TRZReader(base.ReaderBase):
 
         self.trzfile = util.anyopen(self.filename, 'rb')
 
-        #Reset ts
         ts = self.ts
         ts.frame = -1
 
@@ -379,7 +244,6 @@ class TRZReader(base.ReaderBase):
 
     def Writer(self, filename, n_atoms=None):
         if n_atoms is None:
-            # guess that they want to write the whole timestep unless told otherwise?
             n_atoms = self.ts.n_atoms
         return TRZWriter(filename, n_atoms)
 
@@ -391,17 +255,6 @@ class TRZReader(base.ReaderBase):
 
 
 class TRZWriter(base.WriterBase):
-    """Writes a TRZ format trajectory.
-
-    Note
-    ----
-    Binary TRZ trajectories are *always* written in *little-endian* byte order.
-
-
-    .. deprecated:: 2.7.0
-       The TRZ Reader and Writer are deprecated as of version 2.7.0
-       and will be removed in version 3.0.0.
-    """
 
     format = 'TRZ'
     multiframe = True
@@ -510,7 +363,6 @@ class TRZWriter(base.WriterBase):
            Deprecated support for Timestep argument has now been removed.
            Use AtomGroup or Universe as an input instead.
         """
-        # Check size of ts is same as initial
         try:  # atomgroup?
             ts = obj.ts
         except AttributeError:  # universe?
@@ -524,7 +376,6 @@ class TRZWriter(base.WriterBase):
             errmsg = "Number of atoms in ts different to initialisation"
             raise ValueError(errmsg)
 
-        # Gather data, faking it when unavailable
         data = {}
         faked_attrs = []
         for att in ['pressure', 'pressure_tensor', 'total_energy',
@@ -552,7 +403,6 @@ class TRZWriter(base.WriterBase):
                           "these will be set to 0 in the output trajectory"
                           "".format(", ".join(faked_attrs)))
 
-        # Convert other stuff into our format
         if ts.dimensions is not None:
             unitcell = triclinic_vectors(ts.dimensions).reshape(9)
         else:

@@ -1,43 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding: utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""Atom selection Hierarchy --- :mod:`MDAnalysis.core.selection`
-=============================================================
-
-This module contains objects that represent selections. They are
-constructed and then applied to the group.
-
-In general, :meth:`Parser.parse` creates a :class:`Selection` object
-from a selection string. This :class:`Selection` object is then passed
-an :class:`~MDAnalysis.core.groups.AtomGroup` through its
-:meth:`~MDAnalysis.core.groups.AtomGroup.apply` method to apply the
-``Selection`` to the ``AtomGroup``.
-
-This is all invisible to the user through the
-:meth:`~MDAnalysis.core.groups.AtomGroup.select_atoms` method of an
-:class:`~MDAnalysis.core.groups.AtomGroup`.
-
-"""
 import collections
 import re
 import fnmatch
@@ -53,15 +14,10 @@ from ..lib.util import unique_int_1d
 from ..lib import distances
 from ..exceptions import SelectionError, NoDataError, SelectionWarning
 
-#: Regular expression for recognizing a floating point number in a selection.
-#: Numbers such as 1.2, 1.2e-01, -1.2 are all parsed as Python floats.
 FLOAT_PATTERN = r"-?\d*\.?\d*(?:e[-+]?\d+)?"
 
-#: Regular expression for recognizing un/signed integers in a selection.
 INT_PATTERN = r"-?\d+"
 
-#: Regular expression for recognising a range separator.
-#: Delimiters include ":", "-", "to" and can have arbitrary whitespace.
 RANGE_PATTERN = r"\s*(?:[:-]| to )\s*"
 
 
@@ -116,7 +72,6 @@ def grab_not_keywords(tokens):
     values = []
     while not is_keyword(tokens[0]):
         val = tokens.popleft()
-        # Remove escape sequence to allow use of keywords as names
         values.append(val.removeprefix("\\"))
     return values
 
@@ -164,14 +119,9 @@ def join_separated_values(values):
 
 _SELECTIONDICT = {}
 _OPERATIONS = {}
-# These are named args to select_atoms that have a special meaning and must
-# not be allowed as names for the 'group' keyword.
 _RESERVED_KWARGS = ("updating",)
 
 
-# And and Or are exception and aren't strictly a Selection
-# as they work on other Selections rather than doing work themselves.
-# So their init is a little strange too....
 class _Operationmeta(type):
     def __init__(cls, name, bases, classdict):
         type.__init__(type, name, bases, classdict)
@@ -199,9 +149,7 @@ class AndOperation(LogicOperation):
         rsel = self.rsel.apply(group)
         lsel = self.lsel.apply(group)
 
-        # Mask which lsel indices appear in rsel
         mask = np.isin(rsel.indices, lsel.indices)
-        # and mask rsel according to that
         return rsel[mask]
 
 
@@ -213,26 +161,13 @@ class OrOperation(LogicOperation):
         lsel = self.lsel.apply(group)
         rsel = self.rsel.apply(group)
 
-        # Find unique indices from both these AtomGroups
-        # and slice main list using them
         idx = np.union1d(lsel.indices, rsel.indices).astype(np.int32)
 
         return group.universe.atoms[idx]
 
 
 def return_empty_on_apply(func):
-    """
-    Decorator to return empty AtomGroups from the apply() function
-    without evaluating it
-    """
-
-    @functools.wraps(func)
-    def _apply(self, group):
-        if len(group) == 0:
-            return group
-        return func(self, group)
-
-    return _apply
+    pass
 
 
 class _Selectionmeta(type):
@@ -271,10 +206,6 @@ class AllSelection(Selection):
     token = "all"
 
     def _apply(self, group):
-        # Check whether group is identical to the one stored
-        # in the corresponding universe, in which case this
-        # is returned directly. This works since the Universe.atoms
-        # are unique by construction.
         if group is group.universe.atoms:
             return group
         return group[:]
@@ -305,12 +236,6 @@ class GlobalSelection(UnarySelection):
 
 
 class ByResSelection(UnarySelection):
-    """
-    Selects all atoms that are in the same segment and residue as selection
-
-    .. versionchanged:: 1.0.0
-       Use :code:`"resindices"` instead of :code:`"resids"` (see #2669 and #2672)
-    """
 
     token = "byres"
     precedence = 1
@@ -337,7 +262,6 @@ class AroundSelection(Selection):
     def _apply(self, group):
         indices = []
         sel = self.sel.apply(group)
-        # All atoms in group that aren't in sel
         sys = group[~np.isin(group.indices, sel.indices)]
 
         if not sys or not sel:
@@ -406,7 +330,6 @@ class IsoLayerSelection(Selection):
     def _apply(self, group):
         indices = []
         sel = self.sel.apply(group)
-        # All atoms in group that aren't in sel
         sys = group[~np.isin(group.indices, sel.indices)]
 
         if not sys or not sel:
@@ -473,7 +396,6 @@ class CylindricalSelection(Selection):
         sel = self.sel.apply(group)
         if len(sel) == 0:
             return group[[]]
-        # Calculate vectors between point of interest and our group
         vecs = group.positions - sel.center_of_geometry()
 
         if self.periodic and not group.dimensions is None:
@@ -503,28 +425,22 @@ class CylindricalSelection(Selection):
                 )
 
             if np.all(group.dimensions[3:] == 90.0):
-                # Orthogonal version
                 vecs -= box[:3] * np.rint(vecs / box[:3])
             else:
-                # Triclinic version
                 tribox = group.universe.trajectory.ts.triclinic_dimensions
                 vecs -= tribox[2] * np.rint(vecs[:, 2] / tribox[2][2])[:, None]
                 vecs -= tribox[1] * np.rint(vecs[:, 1] / tribox[1][1])[:, None]
                 vecs -= tribox[0] * np.rint(vecs[:, 0] / tribox[0][0])[:, None]
 
-        # First deal with Z dimension criteria
         mask = (vecs[:, 2] > self.zmin) & (vecs[:, 2] < self.zmax)
-        # Mask out based on height to reduce number of radii comparisons
         vecs = vecs[mask]
         group = group[mask]
 
-        # Radial vectors from sel to each in group
         radii = vecs[:, 0] ** 2 + vecs[:, 1] ** 2
         mask = radii < self.exRadius**2
         try:
             mask &= radii > self.inRadius**2
         except AttributeError:
-            # Only for cylayer, cyzone doesn't have inRadius
             pass
 
         return group[mask]
@@ -615,20 +531,16 @@ class BondedSelection(Selection):
 
     def _apply(self, group):
         grp = self.sel.apply(group)
-        # Check if we have bonds
         if not group.bonds:
             warnings.warn("Bonded selection has 0 bonds")
             return group[[]]
 
         grpidx = grp.indices
 
-        # (n, 2) array of bond indices
         bix = np.array(group.bonds.to_indices())
 
         idx = []
-        # left side
         idx.append(bix[:, 0][np.isin(bix[:, 1], grpidx)])
-        # right side
         idx.append(bix[:, 1][np.isin(bix[:, 0], grpidx)])
 
         idx = np.union1d(*idx)
@@ -659,10 +571,6 @@ class SelgroupSelection(Selection):
 
 
 class SingleCharSelection(Selection):
-    """for when an attribute is just a single character, eg RSChirality
-
-    .. versionadded:: 2.1.0
-    """
 
     def __init__(self, parser, tokens):
         super().__init__(parser, tokens)
@@ -682,11 +590,6 @@ class SingleCharSelection(Selection):
 
 
 class _ProtoStringSelection(Selection):
-    """Selections based on text attributes
-
-    .. versionchanged:: 1.0.0
-        Supports multiple wildcards, based on fnmatch
-    """
 
     def __init__(self, parser, tokens):
         super().__init__(parser, tokens)
@@ -698,26 +601,19 @@ class _ProtoStringSelection(Selection):
 
     @return_empty_on_apply
     def _apply(self, group):
-        # rather than work on group.names, cheat and look at the lookup table
         nmattr = getattr(group.universe._topology, self.field)
 
         matches = []  # list of passing indices
-        # iterate through set of known atom names, check which pass
         for nm, ix in nmattr.namedict.items():
             if any(fnmatch.fnmatchcase(nm, val) for val in self.values):
                 matches.append(ix)
 
-        # atomname indices for members of this group
         nmidx = nmattr.nmidx[getattr(group, self.level)]
 
         return group[np.isin(nmidx, matches)]
 
 
 class AromaticSelection(Selection):
-    """Select aromatic atoms.
-
-    Aromaticity is available in the `aromaticities` attribute and is made
-    available through RDKit"""
 
     token = "aromatic"
     field = "aromaticities"
@@ -727,44 +623,18 @@ class AromaticSelection(Selection):
 
 
 class SmartsSelection(Selection):
-    """Select atoms based on SMARTS queries.
-
-    Uses RDKit to run the query and converts the result to MDAnalysis.
-    Supports chirality.
-
-    .. versionchanged:: 2.2.0
-       ``rdkit_wargs`` and ``smarts_kwargs`` can now be passed to control
-       the behaviour of the RDKit converter and RDKit's ``GetSubstructMatches``
-       respectively.
-       The default ``maxMatches`` value passed to ``GetSubstructMatches`` has
-       been changed from ``1000`` to ``max(1000, n_atoms * 10)`` in order to
-       limit cases where too few matches were generated. A warning is now also
-       thrown if ``maxMatches`` has been reached.
-    """
 
     token = "smarts"
 
     def __init__(self, parser, tokens):
         super().__init__(parser, tokens)
-        # The parser will add spaces around parentheses and then split the
-        # selection based on spaces to create the tokens
-        # If the input SMARTS query contained parentheses, the query will be
-        # split because of that and we need to reconstruct it
-        # We also need to keep the parentheses that are not part of the smarts
-        # query intact
         pattern = []
         counter = {"(": 0, ")": 0}
-        # loop until keyword but ignore parentheses as a keyword
         while tokens[0] in ["(", ")"] or not is_keyword(tokens[0]):
-            # keep track of the number of open and closed parentheses
             if tokens[0] in ["(", ")"]:
                 counter[tokens[0]] += 1
-                # if the char is a closing ")" but there's no corresponding
-                # open "(" then we've reached then end of the smarts query and
-                # the current token ")" is part of a grouping parenthesis
                 if tokens[0] == ")" and counter["("] < (counter[")"]):
                     break
-            # add the token to the pattern and remove it from the tokens
             val = tokens.popleft()
             pattern.append(val)
         self.pattern = "".join(pattern)
@@ -799,21 +669,12 @@ class SmartsSelection(Selection):
                 "select_atoms: \n"
                 "smarts_kwargs={maxMatches: <higher_value>}"
             )
-        # flatten all matches and remove duplicated indices
         indices = np.unique([idx for match in matches for idx in match])
-        # create boolean mask for atoms based on index
         mask = np.isin(range(group.n_atoms), indices)
         return group[mask]
 
 
 class ResidSelection(Selection):
-    """Select atoms based on numerical fields
-
-    Allows the use of ':', '-' and 'to' to specify a range of values
-    For example
-
-      resid 1:10
-    """
 
     token = "resid"
 
@@ -825,7 +686,6 @@ class ResidSelection(Selection):
 
         values = join_separated_values(values)
 
-        # each value in uppers and lowers is a tuple of (resid, icode)
         uppers = []
         lowers = []
 
@@ -836,15 +696,12 @@ class ResidSelection(Selection):
                 lower = int(res[0]), res[1]
                 upper = None, None
             else:
-                # check if in appropriate format 'lower:upper' or 'lower-upper'
-                # each val is one or more digits, maybe a letter
                 pattern = f"({INT_PATTERN})(\\w?){RANGE_PATTERN}"
                 pattern += f"({INT_PATTERN})(\\w?)"
                 selrange = re.match(pattern, val)
                 if selrange is None:  # re.match returns None on failure
                     raise ValueError("Failed to parse value: {0}".format(val))
                 res = selrange.groups()
-                # resid and icode
                 lower = int(res[0]), res[1]
                 upper = int(res[2]), res[3]
 
@@ -855,13 +712,11 @@ class ResidSelection(Selection):
         self.uppers = uppers
 
     def _apply(self, group):
-        # Grab arrays here to reduce number of calls to main topology
         vals = group.resids
         try:  # optional attribute
             icodes = group.icodes
         except (AttributeError, NoDataError):
             icodes = None
-            # if no icodes and icodes are part of selection, cause a fuss
             if any(v[1] for v in self.uppers) or any(
                 v[1] for v in self.lowers
             ):
@@ -879,7 +734,6 @@ class ResidSelection(Selection):
         return group[mask]
 
     def _sel_without_icodes(self, vals):
-        # Final mask that gets applied to group
         mask = np.zeros(len(vals), dtype=bool)
 
         for (u_resid, _), (l_resid, _) in zip(self.uppers, self.lowers):
@@ -894,30 +748,21 @@ class ResidSelection(Selection):
         return mask
 
     def _sel_with_icodes(self, vals, icodes):
-        # Final mask that gets applied to group
         mask = np.zeros(len(vals), dtype=bool)
 
         for (u_resid, u_icode), (l_resid, l_icode) in zip(
             self.uppers, self.lowers
         ):
             if u_resid is not None:  # Selecting a range
-                # Special case, if l_resid == u_resid, ie 163A-163C, this simplifies to:
-                # all 163, and A <= icode <= C
                 if l_resid == u_resid:
                     thismask = vals == l_resid
                     thismask &= icodes >= l_icode
                     thismask &= icodes <= u_icode
-                # For 163A to 166B we want:
-                # [START]  all 163 and icode >= 'A'
-                # [MIDDLE] all of 164 and 165, any icode
-                # [END]    166 and icode <= 'B'
                 else:
-                    # start of range
                     startmask = vals == l_resid
                     startmask &= icodes >= l_icode
                     thismask = startmask
 
-                    # middle of range
                     mid = np.arange(l_resid + 1, u_resid)
                     if len(mid):  # if there are any resids in the middle
                         mid_beg, mid_end = mid[0], mid[-1]
@@ -926,7 +771,6 @@ class ResidSelection(Selection):
 
                         thismask |= midmask
 
-                    # end of range
                     endmask = vals == u_resid
                     endmask &= icodes <= u_icode
 
@@ -941,7 +785,6 @@ class ResidSelection(Selection):
 
 
 class BoolSelection(Selection):
-    """Selection for boolean values"""
 
     def __init__(self, parser, tokens):
         super().__init__(parser, tokens)
@@ -973,7 +816,6 @@ class BoolSelection(Selection):
 
 
 class RangeSelection(Selection):
-    """Range selection for int values"""
 
     value_offset = 0
     pattern = f"({INT_PATTERN}){RANGE_PATTERN}({INT_PATTERN})"
@@ -998,7 +840,6 @@ class RangeSelection(Selection):
                 lower = self.dtype(val)
                 upper = None
             except ValueError:
-                # check if in appropriate format 'lower:upper' or 'lower-upper'
                 selrange = re.match(self.pattern, val)
                 if not selrange:
                     errmsg = f"Failed to parse number: {val}"
@@ -1027,7 +868,6 @@ class RangeSelection(Selection):
 
 
 class FloatRangeSelection(RangeSelection):
-    """Range selection for float values"""
 
     pattern = f"({FLOAT_PATTERN}){RANGE_PATTERN}({FLOAT_PATTERN})"
     dtype = float
@@ -1070,29 +910,10 @@ class ByNumSelection(RangeSelection):
 
 
 class ProteinSelection(Selection):
-    """Consists of all residues with  recognized residue names.
-
-    Recognized residue names in :attr:`ProteinSelection.prot_res`.
-
-      * from the CHARMM force field::
-         awk '/RESI/ {printf "'"'"%s"'"',",$2 }' top_all27_prot_lipid.rtf
-
-      * manually added special CHARMM, OPLS/AA and Amber residue names.
-
-    See Also
-    --------
-    :func:`MDAnalysis.lib.util.convert_aa_code`
-
-
-    .. versionchanged:: 1.0.1
-       prot_res changed to set (from numpy array)
-       performance improved by ~100x on larger systems
-    """
 
     token = "protein"
 
     prot_res = {
-        # CHARMM top_all27_prot_lipid.rtf
         "ALA",
         "ARG",
         "ASN",
@@ -1116,11 +937,8 @@ class ProteinSelection(Selection):
         "TYR",
         "VAL",
         "ALAD",
-        ## 'CHO','EAM', # -- special formyl and ethanolamine termini of gramicidin
-        # PDB
         "HIS",
         "MSE",
-        # from Gromacs 4.5.3 oplsaa.ff/aminoacids.rtp
         "ARGN",
         "ASPH",
         "CYS2",
@@ -1133,13 +951,11 @@ class ProteinSelection(Selection):
         "HISE",
         "HISH",
         "LYSH",
-        # from Gromacs 4.5.3 gromos53a6.ff/aminoacids.rtp
         "ASN1",
         "CYS1",
         "HISA",
         "HISB",
         "HIS2",
-        # from Gromacs 4.5.3 amber03.ff/aminoacids.rtp
         "HID",
         "HIE",
         "HIP",
@@ -1153,7 +969,6 @@ class ProteinSelection(Selection):
         "GLH",
         "ACE",
         "NME",
-        # from Gromacs 2016.3 amber99sb-star-ildn.ff/aminoacids.rtp
         "NALA",
         "NGLY",
         "NSER",
@@ -1210,21 +1025,6 @@ class ProteinSelection(Selection):
 
 
 class NucleicSelection(Selection):
-    """All atoms in nucleic acid residues with recognized residue names.
-
-    Recognized residue names:
-
-    * from the CHARMM force field ::
-        awk '/RESI/ {printf "'"'"%s"'"',",$2 }' top_all27_prot_na.rtf
-    * recognized: 'ADE', 'URA', 'CYT', 'GUA', 'THY'
-    * recognized (CHARMM in Gromacs): 'DA', 'DU', 'DC', 'DG', 'DT'
-
-    .. versionchanged:: 0.8
-       additional Gromacs selections
-    .. versionchanged:: 1.0.1
-       nucl_res changed to set (from numpy array)
-       performance improved by ~100x on larger systems
-    """
 
     token = "nucleic"
 
@@ -1270,21 +1070,9 @@ class NucleicSelection(Selection):
 
 
 class WaterSelection(Selection):
-    """All atoms in water residues with recognized water residue names.
-
-    Recognized residue names:
-
-    * recognized 3 Letter resnames: 'H2O', 'HOH', 'OH2', 'HHO', 'OHH'
-        'TIP', 'T3P', 'T4P', 'T5P', 'SOL', 'WAT'
-
-    * recognized 4 Letter resnames: 'TIP2', 'TIP3', 'TIP4'
-
-    .. versionadded:: 2.9.0
-    """
 
     token = "water"
 
-    # Recognized water resnames
     water_res = {
         "H2O",
         "HOH",
@@ -1307,16 +1095,6 @@ class WaterSelection(Selection):
 
 
 class BackboneSelection(ProteinSelection):
-    """A BackboneSelection contains all atoms with name 'N', 'CA', 'C', 'O'.
-
-    This excludes OT* on C-termini
-    (which are included by, eg VMD's backbone selection).
-
-
-    .. versionchanged:: 1.0.1
-       bb_atoms changed to set (from numpy array)
-       performance improved by ~100x on larger systems
-    """
 
     token = "backbone"
     bb_atoms = {"N", "CA", "C", "O"}
@@ -1325,7 +1103,6 @@ class BackboneSelection(ProteinSelection):
         atomnames = group.universe._topology.names
         resnames = group.universe._topology.resnames
 
-        # filter by atom names
         name_matches = [
             ix
             for (nm, ix) in atomnames.namedict.items()
@@ -1334,21 +1111,10 @@ class BackboneSelection(ProteinSelection):
         nmidx = atomnames.nmidx[group.ix]
         group = group[np.isin(nmidx, name_matches)]
 
-        # filter by resnames
         return self._apply_match_by_resnames(group, self.prot_res).unique
 
 
 class NucleicBackboneSelection(NucleicSelection):
-    """Contains all atoms with name "P", "C5'", C3'", "O3'", "O5'".
-
-    These atoms are only recognized if they are in a residue matched
-    by the :class:`NucleicSelection`.
-
-
-    .. versionchanged:: 1.0.1
-       bb_atoms changed to set (from numpy array)
-       performance improved by ~100x on larger systems
-    """
 
     token = "nucleicbackbone"
     bb_atoms = {"P", "C5'", "C3'", "O3'", "O5'"}
@@ -1357,7 +1123,6 @@ class NucleicBackboneSelection(NucleicSelection):
         atomnames = group.universe._topology.names
         resnames = group.universe._topology.resnames
 
-        # filter by atom names
         name_matches = [
             ix
             for (nm, ix) in atomnames.namedict.items()
@@ -1366,23 +1131,10 @@ class NucleicBackboneSelection(NucleicSelection):
         nmidx = atomnames.nmidx[group.ix]
         group = group[np.isin(nmidx, name_matches)]
 
-        # filter by resnames
         return self._apply_match_by_resnames(group, self.nucl_res).unique
 
 
 class BaseSelection(NucleicSelection):
-    """Selection of atoms in nucleobases.
-
-    Recognized atom names (from CHARMM):
-
-     'N9', 'N7', 'C8', 'C5', 'C4', 'N3', 'C2', 'N1', 'C6',
-     'O6','N2','N6', 'O2','N4','O4','C5M'
-
-
-    .. versionchanged:: 1.0.1
-       base_atoms changed to set (from numpy array)
-       performance improved by ~100x on larger systems
-    """
 
     token = "nucleicbase"
     base_atoms = {
@@ -1408,7 +1160,6 @@ class BaseSelection(NucleicSelection):
         atomnames = group.universe._topology.names
         resnames = group.universe._topology.resnames
 
-        # filter by atom names
         name_matches = [
             ix
             for (nm, ix) in atomnames.namedict.items()
@@ -1417,18 +1168,10 @@ class BaseSelection(NucleicSelection):
         nmidx = atomnames.nmidx[group.ix]
         group = group[np.isin(nmidx, name_matches)]
 
-        # filter by resnames
         return self._apply_match_by_resnames(group, self.nucl_res).unique
 
 
 class NucleicSugarSelection(NucleicSelection):
-    """Contains all atoms with name C1', C2', C3', C4', O2', O4', O3'.
-
-
-    .. versionchanged:: 1.0.1
-       sug_atoms changed to set (from numpy array)
-       performance improved by ~100x on larger systems
-    """
 
     token = "nucleicsugar"
     sug_atoms = {"C1'", "C2'", "C3'", "C4'", "O4'"}
@@ -1437,7 +1180,6 @@ class NucleicSugarSelection(NucleicSelection):
         atomnames = group.universe._topology.names
         resnames = group.universe._topology.resnames
 
-        # filter by atom names
         name_matches = [
             ix
             for (nm, ix) in atomnames.namedict.items()
@@ -1446,19 +1188,10 @@ class NucleicSugarSelection(NucleicSelection):
         nmidx = atomnames.nmidx[group.ix]
         group = group[np.isin(nmidx, name_matches)]
 
-        # filter by resnames
         return self._apply_match_by_resnames(group, self.nucl_res).unique
 
 
 class PropertySelection(Selection):
-    """Some of the possible properties:
-    x, y, z, radius, mass,
-
-    .. versionchanged:: 2.0.0
-        changed == operator to use np.isclose instead of np.equals.
-        Added ``atol`` and ``rtol`` keywords to control ``np.isclose``
-        tolerance.
-    """
 
     token = "prop"
     ops = dict(
@@ -1471,12 +1204,8 @@ class PropertySelection(Selection):
             ("!=", np.not_equal),
         ]
     )
-    # order here is important, need to check <= before < so the
-    # larger (in terms of string length) symbol is considered first
     _op_symbols = ("<=", ">=", "==", "!=", "<", ">")
 
-    # symbols to replace with when flipping
-    # eg 6 > x -> x <= 6, 5 == x -> x == 5
     opposite_ops = {
         "==": "==",
         "!=": "!=",
@@ -1508,12 +1237,10 @@ class PropertySelection(Selection):
         else:
             self.absolute = False
 
-        # check if prop has any extra information atm
         for possible in self._op_symbols:
             try:
                 x, y = prop.split(possible)
             except ValueError:
-                # won't unpack into 2 args unless *possible* is present
                 pass
             else:
                 prop = x
@@ -1522,7 +1249,6 @@ class PropertySelection(Selection):
 
         if oper is None:
             oper = tokens.popleft()
-        # check if oper has the value appended
         for possible in self._op_symbols:
             if possible in oper:
                 x, y = oper.split(possible)
@@ -1534,8 +1260,6 @@ class PropertySelection(Selection):
         if value is None:
             value = tokens.popleft()
 
-        # check if we flip prop and value
-        # eg 5 > x -> x <= 5
         if value in self.props:
             prop, value = value, prop
             oper = self.opposite_ops[oper]
@@ -1582,13 +1306,6 @@ class PropertySelection(Selection):
 
 
 class SameSelection(Selection):
-    """
-    Selects all atoms that have the same subkeyword value as any atom in selection
-
-    .. versionchanged:: 1.0.0
-       Map :code:`"residue"` to :code:`"resindices"` and :code:`"segment"` to
-       :code:`"segindices"` (see #2669 and #2672)
-    """
 
     token = "same"
     precedence = 1
@@ -1632,21 +1349,14 @@ class SameSelection(Selection):
         if not res:
             return group[[]]  # empty selection
 
-        # Fragment must come before self.prop_trans lookups!
         if self.prop == "fragment":
-            # Combine all fragments together, then check where group
-            # indices are same as fragment(s) indices
             allfrags = functools.reduce(lambda x, y: x + y, res.fragments)
 
             mask = np.isin(group.indices, allfrags.indices)
             return group[mask]
-        # [xyz] must come before self.prop_trans lookups too!
         try:
             pos_idx = {"x": 0, "y": 1, "z": 2}[self.prop]
         except KeyError:
-            # The self.prop string was already checked,
-            # so don't need error checking here.
-            # KeyError at this point is impossible!
             attrname = self.prop_trans[self.prop]
             vals = getattr(res, attrname)
             mask = np.isin(getattr(group, attrname), vals)
@@ -1656,32 +1366,12 @@ class SameSelection(Selection):
             vals = res.positions[:, pos_idx]
             pos = group.positions[:, pos_idx]
 
-            # isclose only does one value at a time
             mask = np.vstack([np.isclose(pos, v) for v in vals]).any(axis=0)
             return group[mask]
 
 
 class SelectionParser(object):
-    """A small parser for selection expressions.  Demonstration of
-    recursive descent parsing using Precedence climbing (see
-    http://www.engr.mun.ca/~theo/Misc/exp_parsing.htm).  Transforms
-    expressions into nested Selection tree.
 
-    For reference, the grammar that we parse is ::
-
-       E(xpression)--> Exp(0)
-       Exp(p) -->      P {B Exp(q)}
-       P -->           U Exp(q) | "(" E ")" | v
-       B(inary) -->    "and" | "or"
-       U(nary) -->     "not"
-       T(erms) -->     segid [value]
-                       | resname [value]
-                       | resid [value]
-                       | name [value]
-                       | type [value]
-    """
-
-    # Borg pattern: http://aspn.activestate.com/ASPN/Cookbook/Python/Recipe/66531
     _shared_state = {}
 
     def __new__(cls, *p, **k):
@@ -1803,14 +1493,11 @@ class SelectionParser(object):
             raise SelectionError(errmsg) from None
 
 
-# The module level instance
 Parser = SelectionParser()
 
-# create a module container to avoid name clashes of autogenerated classes
 _selectors = types.ModuleType(
     f"{__name__}._selectors", doc="Automatically generated selectors"
 )
-# stick it in sys.modules so pickle can find it
 sys.modules[_selectors.__name__] = _selectors
 
 
@@ -1879,7 +1566,6 @@ def gen_selection_class(singular, attrname, dtype, per_object):
     basedct = {
         "token": singular,
         "field": attrname,
-        # manually make modules the _selectors wrapper
         "__module__": _selectors.__name__,
     }
     name = f"{singular.capitalize()}Selection"

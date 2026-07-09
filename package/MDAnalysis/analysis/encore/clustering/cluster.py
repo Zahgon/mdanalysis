@@ -1,42 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-"""
-clustering frontend --- :mod:`MDAnalysis.analysis.encore.clustering.cluster`
-============================================================================
-
-The module defines a function serving as front-end for various clustering
-algorithms, wrapping them to allow them to be used interchangably.
-
-:Author: Matteo Tiberti, Wouter Boomsma, Tone Bengtsen
-
-.. versionadded:: 0.16.0
-
-.. deprecated:: 2.8.0
-   This module is deprecated in favour of the 
-   MDAKit `mdaencore <https://mdanalysis.org/mdaencore/>`_ and will be removed
-   in MDAnalysis 3.0.0.
-
-"""
 import numpy as np
 from ..utils import ParallelCalculation, merge_universes
 from .ClusterCollection import ClusterCollection
@@ -158,7 +119,6 @@ def cluster(
     """
     if method is None:
         method = ClusteringMethod.AffinityPropagationNative()
-    # Internally, ensembles are always transformed to a list of lists
     if ensembles is not None:
         if not hasattr(ensembles, "__iter__"):
             ensembles = [ensembles]
@@ -167,10 +127,8 @@ def cluster(
         if not hasattr(ensembles[0], "__iter__"):
             ensembles_list = [ensembles]
 
-        # Calculate merged ensembles and transfer to memory
         merged_ensembles = []
         for ensembles in ensembles_list:
-            # Transfer ensembles to memory
             for ensemble in ensembles:
                 ensemble.transfer_to_memory()
             merged_ensembles.append(merge_universes(ensembles))
@@ -179,14 +137,10 @@ def cluster(
     if not hasattr(method, "__iter__"):
         methods = [method]
 
-    # Check whether any of the clustering methods can make use of a distance
-    # matrix
     any_method_accept_distance_matrix = np.any(
         [_method.accepts_distance_matrix for _method in methods]
     )
 
-    # If distance matrices are provided, check that it matches the number
-    # of ensembles
     if distance_matrix:
         if not hasattr(distance_matrix, "__iter__"):
             distance_matrix = [distance_matrix]
@@ -202,7 +156,6 @@ def cluster(
             )
 
     else:
-        # Calculate distance matrices for all merged ensembles - if not provided
         if any_method_accept_distance_matrix:
             distance_matrix = []
             for merged_ensemble in merged_ensembles:
@@ -222,20 +175,16 @@ def cluster(
                     order="fac"
                 )
 
-                # Flatten coordinate matrix into n_frame x n_coordinates
                 coordinates = np.reshape(
                     coordinates, (coordinates.shape[0], -1)
                 )
 
                 args.append((coordinates,))
 
-    # Execute clustering procedure
     pc = ParallelCalculation(ncores, methods, args)
 
-    # Run parallel calculation
     results = pc.run()
 
-    # Keep track of which sample belongs to which ensembles
     metadata = None
     if ensembles is not None:
         ensemble_assignment = []
@@ -244,8 +193,6 @@ def cluster(
         ensemble_assignment = np.array(ensemble_assignment)
         metadata = {"ensemble_membership": ensemble_assignment}
 
-    # Create clusters collections from clustering results,
-    # one for each cluster. None if clustering didn't work.
     ccs = [
         ClusterCollection(clusters[1], metadata=metadata)
         for clusters in results

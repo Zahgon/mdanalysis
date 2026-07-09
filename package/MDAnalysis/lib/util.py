@@ -1,198 +1,3 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
-r"""
-Helper functions --- :mod:`MDAnalysis.lib.util`
-====================================================
-
-Small helper functions that don't fit anywhere else.
-
-.. versionchanged:: 0.11.0
-   Moved mathematical functions into lib.mdamath
-
-.. versionchanged::2.0.0
-   The following aliases, that existed for compatibility with python versions
-   older than 3.6, were removed: `callable` for the built-in of the same name,
-   `PathLike` for :class:`os.PathLike`, and `bz_open` for :func:`bz2.open`.
-
-
-Files and directories
----------------------
-
-.. autofunction:: filename
-.. autofunction:: openany
-.. autofunction:: anyopen
-.. autofunction:: greedy_splitext
-.. autofunction:: which
-.. autofunction:: realpath
-.. autofunction:: get_ext
-.. autofunction:: check_compressed_format
-.. autofunction:: format_from_filename_extension
-.. autofunction:: guess_format
-
-Modules and packages
---------------------
-
-.. autofunction:: is_installed
-
-Streams
--------
-
-Many of the readers are not restricted to just reading files. They can
-also use gzip-compressed or bzip2-compressed files (through the
-internal use of :func:`openany`). It is also possible to provide more
-general streams as inputs, such as a :class:`io.StringIO`
-instances (essentially, a memory buffer) by wrapping these instances
-into a :class:`NamedStream`. This :class:`NamedStream` can then be
-used in place of an ordinary file name (typically, with a
-class:`~MDAnalysis.core.universe.Universe` but it is also possible to
-*write* to such a stream using :func:`MDAnalysis.Writer`).
-
-.. rubric: Examples
-
-In the following example, we use a PDB stored as a string ``pdb_s``::
-
-   import MDAnalysis
-   from MDAnalysis.lib.util import NamedStream
-   from io import StringIO
-
-   pdb_s = "TITLE     Lonely Ion\\nATOM      1  NA  NA+     1      81.260  64.982  10.926  1.00  0.00\\n"
-   u = MDAnalysis.Universe(NamedStream(StringIO(pdb_s), "ion.pdb"))
-   print(u)
-   #  <Universe with 1 atoms>
-   print(u.atoms.positions)
-   # [[ 81.26000214  64.98200226  10.92599964]]
-
-It is important to provide a proper pseudo file name with the correct extension
-(".pdb") to :class:`NamedStream` because the file type recognition uses the
-extension of the file name to determine the file format or alternatively
-provide the ``format="pdb"`` keyword argument to the
-:class:`~MDAnalysis.core.universe.Universe`.
-
-The use of streams becomes more interesting when MDAnalysis is used as glue
-between different analysis packages and when one can arrange things so that
-intermediate frames (typically in the PDB format) are not written to disk but
-remain in memory via e.g. :class:`io.StringIO` buffers.
-
-
-.. The following does *not* work because most readers need to
-.. reopen files, which is not possible with http streams. Might
-.. need to implement a buffer.
-..
-.. Read a test LAMMPS data file from the MDAnalysis repository::
-..
-..   import MDAnalysis
-..   from MDAnalysis.lib.util import NamedStream
-..   import urllib2
-..   URI = "https://mdanalysis.googlecode.com/git-history/develop/testsuite/MDAnalysisTests/data/mini.data"
-..   urldata = NamedStream(urllib2.urlopen(URI), "mini.data")
-..   u = MDAnalysis.Universe(urldata)
-
-.. Note::  A remote connection created by :func:`urllib2.urlopen` is not seekable
-           and therefore will often not work as an input. But try it...
-
-.. autoclass:: NamedStream
-   :members:
-
-.. autofunction:: isstream
-
-Containers and lists
---------------------
-
-.. autofunction:: iterable
-.. autofunction:: asiterable
-.. autofunction:: hasmethod
-.. autoclass:: Namespace
-
-Arrays
-------
-
-.. autofunction:: unique_int_1d(values)
-.. autofunction:: unique_rows
-.. autofunction:: blocks_of
-.. autofunction:: group_same_or_consecutive_integers
-
-File parsing
-------------
-
-.. autoclass:: FORTRANReader
-   :members:
-.. autodata:: FORTRAN_format_regex
-
-Data manipulation and handling
-------------------------------
-
-.. autofunction:: fixedwidth_bins
-.. autofunction:: get_weights
-.. autofunction:: ltruncate_int
-.. autofunction:: flatten_dict
-
-Strings
--------
-
-.. autofunction:: convert_aa_code
-.. autofunction:: parse_residue
-.. autofunction:: conv_float
-.. autofunction:: atoi
-
-Class decorators
-----------------
-
-.. autofunction:: cached
-.. autofunction:: store_init_arguments
-
-Function decorators
--------------------
-
-.. autofunction:: static_variables
-.. autofunction:: warn_if_not_unique
-.. autofunction:: check_coords
-.. autofunction:: check_atomgroup_not_empty
-
-Code management
----------------
-
-.. autofunction:: deprecate
-.. autoclass:: _Deprecate
-.. autofunction:: dedent_docstring
-
-Data format checks
-------------------
-
-.. autofunction:: check_box
-
-.. Rubric:: Footnotes
-
-.. [#NamedStreamClose] The reason why :meth:`NamedStream.close` does
-   not close a stream by default (but just rewinds it to the
-   beginning) is so that one can use the class :class:`NamedStream` as
-   a drop-in replacement for file names, which are often re-opened
-   (e.g. when the same file is used as a topology and coordinate file
-   or when repeatedly iterating through a trajectory in some
-   implementations). The ``close=True`` keyword can be supplied in
-   order to make :meth:`NamedStream.close` actually close the
-   underlying stream and ``NamedStream.close(force=True)`` will also
-   close it.
-"""
 import sys
 
 __docformat__ = "restructuredtext en"
@@ -237,7 +42,6 @@ def int_array_is_sorted(array):
     try:
         return mask[0] and mask.argmin() == 0
     except IndexError:
-        # Empty arrays are sorted, I guess...
         return True
 
 
@@ -461,14 +265,10 @@ def _get_stream(filename, openfunction=open, mode="r"):
     try:
         stream = openfunction(filename, mode=mode)
     except (IOError, OSError) as err:
-        # An exception might be raised due to two reasons, first the openfunction is unable to open the file, in this
-        # case we have to ignore the error and return None. Second is when openfunction can't open the file because
-        # either the file isn't there or the permissions don't allow access.
         if errno.errorcode[err.errno] in ["ENOENT", "EACCES"]:
             raise sys.exc_info()[1] from err
         return None
     if mode.startswith("r"):
-        # additional check for reading (eg can we uncompress) --- is this needed?
         try:
             stream.readline()
         except IOError:
@@ -484,39 +284,7 @@ def _get_stream(filename, openfunction=open, mode="r"):
 
 
 def greedy_splitext(p):
-    """Split extension in path *p* at the left-most separator.
-
-    Extensions are taken to be separated from the filename with the
-    separator :data:`os.extsep` (as used by :func:`os.path.splitext`).
-
-    Arguments
-    ---------
-    p : str
-       path
-
-    Returns
-    -------
-    (root, extension) : tuple
-          where ``root`` is the full path and filename with all
-          extensions removed whereas ``extension`` is the string of
-          all extensions.
-
-    Example
-    -------
-
-    >>> from MDAnalysis.lib.util import greedy_splitext
-    >>> greedy_splitext("/home/joe/protein.pdb.bz2")
-    ('/home/joe/protein', '.pdb.bz2')
-
-    """
-    path, root = os.path.split(p)
-    extension = ""
-    while True:
-        root, ext = os.path.splitext(root)
-        extension = ext + extension
-        if not ext:
-            break
-    return os.path.join(path, root), extension
+    pass
 
 
 def hasmethod(obj, m):
@@ -558,11 +326,9 @@ def isstream(obj):
         ("write", "writeline", "writelines"),
     )
 
-    # Must have ALL the signature methods
     for m in signature_methods:
         if not hasmethod(obj, m):
             return False
-    # Must have at least one complete set of alternative_methods
     alternative_results = [
         np.all([hasmethod(obj, m) for m in alternatives])
         for alternatives in alternative_methods
@@ -590,7 +356,6 @@ def which(program):
        This method is deprecated and will be removed in version 3.0.0.
        Please use shutil.which instead.
     """
-    # Can't use decorator because it's declared after this method
     wmsg = (
         "This method is deprecated as of MDAnalysis version 2.7.0 "
         "and will be removed in version 3.0.0. Please use shutil.which "
@@ -616,60 +381,6 @@ def which(program):
 
 @functools.total_ordering
 class NamedStream(io.IOBase, os.PathLike):
-    """Stream that also provides a (fake) name.
-
-    By wrapping a stream `stream` in this class, it can be passed to
-    code that uses inspection of the filename to make decisions. For
-    instance. :func:`os.path.split` will work correctly on a
-    :class:`NamedStream`.
-
-    The class can be used as a context manager.
-
-    :class:`NamedStream` is derived from :class:`io.IOBase` (to indicate that
-    it is a stream). Many operations that normally expect a string will also
-    work with a :class:`NamedStream`; for instance, most of the functions in
-    :mod:`os.path` will work with the exception of :func:`os.path.expandvars`
-    and :func:`os.path.expanduser`, which will return the :class:`NamedStream`
-    itself instead of a string if no substitutions were made.
-
-    Example
-    -------
-    Wrap a :class:`io.StringIO` instance to write to::
-
-      from io import StringIO
-      import os.path
-      stream = StringIO()
-      f = NamedStream(stream, "output.pdb")
-      print(os.path.splitext(f))
-
-    Wrap a :class:`file` instance to read from::
-
-      stream = open("input.pdb")
-      f = NamedStream(stream, stream.name)
-
-    Use as a context manager (closes stream automatically when the
-    :keyword:`with` block is left)::
-
-      with NamedStream(open("input.pdb"), "input.pdb") as f:
-         # use f
-         print f.closed  # --> False
-         # ...
-      print f.closed     # --> True
-
-    Note
-    ----
-    This class uses its own :meth:`__getitem__` method so if `stream`
-    implements :meth:`stream.__getitem__` then that will be masked and
-    this class should not be used.
-
-    Warning
-    -------
-    By default, :meth:`NamedStream.close` will **not close the
-    stream** but instead :meth:`~NamedStream.reset` it to the
-    beginning. [#NamedStreamClose]_ Provide the ``force=True`` keyword
-    to :meth:`NamedStream.close` to always close the stream.
-
-    """
 
     def __init__(self, stream, filename, reset=True, close=False):
         """Initialize the :class:`NamedStream` from a `stream` and give it a `name`.
@@ -701,9 +412,6 @@ class NamedStream(io.IOBase, os.PathLike):
 
         .. versionadded:: 0.9.0
         """
-        # constructing the class from an instance of itself has weird behavior
-        # on __del__ and super on python 3. Let's warn the user and ensure the
-        # class works normally.
         if isinstance(stream, NamedStream):
             warnings.warn(
                 "Constructed NamedStream from a NamedStream", RuntimeWarning
@@ -717,7 +425,6 @@ class NamedStream(io.IOBase, os.PathLike):
 
     def reset(self):
         """Move to the beginning of the stream"""
-        # try to rewind
         try:
             self.stream.reset()  # e.g. StreamIO
         except (AttributeError, IOError):
@@ -730,7 +437,6 @@ class NamedStream(io.IOBase, os.PathLike):
                     category=StreamWarning,
                 )
 
-    # access the stream
     def __getattr__(self, x):
         try:
             return getattr(self.stream, x)
@@ -744,24 +450,14 @@ class NamedStream(io.IOBase, os.PathLike):
         return self.stream.__next__()
 
     def __enter__(self):
-        # do not call the stream's __enter__ because the stream is already open
         return self
 
     def __exit__(self, *args):
-        # NOTE: By default (close=False) we only reset the stream and NOT close it; this makes
-        #       it easier to use it as a drop-in replacement for a filename that might
-        #       be opened repeatedly (at least in MDAnalysis)
-        # try:
-        #    return self.stream.__exit__(*args)
-        # except AttributeError:
-        #    super(NamedStream, self).__exit__(*args)
         self.close()
 
     def __fspath__(self):
         return self.name
 
-    # override more IOBase methods, as these are provided by IOBase and are not
-    # caught with __getattr__ (ugly...)
     def close(self, force=False):
         """Reset or close the stream.
 
@@ -793,11 +489,7 @@ class NamedStream(io.IOBase, os.PathLike):
 
     @property
     def closed(self):
-        """``True`` if stream is closed."""
-        try:
-            return self.stream.closed
-        except AttributeError:
-            return super(NamedStream, self).closed
+        pass
 
     def seek(self, offset, whence=os.SEEK_SET):
         """Change the stream position to the given byte `offset` .
@@ -836,51 +528,16 @@ class NamedStream(io.IOBase, os.PathLike):
             return super(NamedStream, self).tell()
 
     def truncate(self, *size):
-        """Truncate the stream's size to `size`.
-
-        Parameters
-        ----------
-        size : int (optional)
-             The `size` defaults to the current position (if no `size` argument
-             is supplied). The current file position is not changed.
-
-        """
-        try:
-            return self.stream.truncate(*size)
-        except AttributeError:
-            return super(NamedStream, self).truncate(*size)
+        pass
 
     def seekable(self):
-        """Return ``True`` if the stream supports random access.
-
-        If ``False``, :meth:`seek`, :meth:`tell` and :meth:`truncate` will
-        raise :exc:`IOError`.
-
-        """
-        try:
-            return self.stream.seekable()
-        except AttributeError:
-            return super(NamedStream, self).seekable()
+        pass
 
     def readable(self):
-        """Return ``True`` if the stream can be read from.
-
-        If ``False``, :meth:`read` will raise :exc:`IOError`.
-        """
-        try:
-            return self.stream.readable()
-        except AttributeError:
-            return super(NamedStream, self).readable()
+        pass
 
     def writable(self):
-        """Return ``True`` if the stream can be written to.
-
-        If ``False``, :meth:`write` will raise :exc:`IOError`.
-        """
-        try:
-            return self.stream.writable()
-        except AttributeError:
-            return super(NamedStream, self).writable()
+        pass
 
     def flush(self):
         """Flush the write buffers of the stream if applicable.
@@ -895,16 +552,7 @@ class NamedStream(io.IOBase, os.PathLike):
             return super(NamedStream, self).flush()
 
     def fileno(self):
-        """Return the underlying file descriptor (an integer) of the stream if it exists.
-
-        An :exc:`IOError` is raised if the IO object does not use a file descriptor.
-        """
-        try:
-            return self.stream.fileno()
-        except AttributeError:
-            # IOBase.fileno does not raise IOError as advertised so we do this here
-            errmsg = "This NamedStream does not use a file descriptor."
-            raise IOError(errmsg) from None
+        pass
 
     def readline(self):
         try:
@@ -912,8 +560,6 @@ class NamedStream(io.IOBase, os.PathLike):
         except AttributeError:
             return super(NamedStream, self).readline()
 
-    # fake the important parts of the string API
-    # (other methods such as rfind() are automatically dealt with via __getattr__)
     def __getitem__(self, x):
         return self.name[x]
 
@@ -1006,8 +652,6 @@ def check_compressed_format(root, ext):
               compression formats implemented in :func:`openany` are recognized
 
     """
-    # XYZReader&others are setup to handle both plain and compressed (bzip2, gz) files
-    # ..so if the first file extension is bzip2 or gz, look at the one to the left of it
     if ext.lower() in ("bz2", "gz"):
         try:
             root, ext = get_ext(root)
@@ -1075,21 +719,15 @@ def guess_format(filename):
 
     """
     if isstream(filename):
-        # perhaps StringIO or open stream
         try:
             format = format_from_filename_extension(filename.name)
         except AttributeError:
-            # format is None so we need to complain:
             errmsg = (
                 f"guess_format requires an explicit format specifier "
                 f"for stream {filename}"
             )
             raise ValueError(errmsg) from None
     else:
-        # iterator, list, filename: simple extension checking... something more
-        # complicated is left for the ambitious.
-        # Note: at the moment the upper-case extension *is* the format specifier
-        # and list of filenames is handled by ChainReader
         format = (
             format_from_filename_extension(filename)
             if not iterable(filename)
@@ -1130,10 +768,6 @@ def asiterable(obj):
     return obj
 
 
-#: Regular expresssion (see :mod:`re`) to parse a simple `FORTRAN edit descriptor`_.
-#: ``(?P<repeat>\d?)(?P<format>[IFELAX])(?P<numfmt>(?P<length>\d+)(\.(?P<decimals>\d+))?)?``
-#:
-#: .. _FORTRAN edit descriptor: http://www.cs.mtu.edu/~shene/COURSES/cs201/NOTES/chap05/format.html
 FORTRAN_format_regex = (
     r"(?P<repeat>\d+?)(?P<format>[IFEAX])"
     r"(?P<numfmt>(?P<length>\d+)(\.(?P<decimals>\d+))?)?"
@@ -1147,11 +781,6 @@ def strip(s):
 
 
 class FixedcolumnEntry(object):
-    """Represent an entry at specific fixed columns.
-
-    Reads from line[start:stop] and converts according to
-    typespecifier.
-    """
 
     convertors = {"I": int, "F": float, "E": float, "A": strip}
 
@@ -1196,21 +825,6 @@ class FixedcolumnEntry(object):
 
 
 class FORTRANReader(object):
-    """FORTRANReader provides a method to parse FORTRAN formatted lines in a file.
-
-    The contents of lines in a file can be parsed according to FORTRAN format
-    edit descriptors (see `Fortran Formats`_ for the syntax).
-
-    Only simple one-character specifiers supported here: *I F E A X* (see
-    :data:`FORTRAN_format_regex`).
-
-    Strings are stripped of leading and trailing white space.
-
-    .. _`Fortran Formats`: http://www.webcitation.org/5xbaWMV2x
-    .. _`Fortran Formats (URL)`:
-       http://www.cs.mtu.edu/~shene/COURSES/cs201/NOTES/chap05/format.html
-
-    """
 
     def __init__(self, fmt):
         """Set up the reader with the FORTRAN format string.
@@ -1276,7 +890,6 @@ class FORTRANReader(object):
 
     def number_of_matches(self, line):
         """Return how many format entries could be populated with legal values."""
-        # not optimal, I suppose...
         matches = 0
         for e in self.entries:
             try:
@@ -1451,11 +1064,7 @@ def get_weights(atoms, weights):
     return weights
 
 
-# String functions
-# ----------------
 
-#: translation table for 3-letter codes --> 1-letter codes
-#: .. SeeAlso:: :data:`alternative_inverse_aa_codes`
 canonical_inverse_aa_codes = {
     "ALA": "A",
     "CYS": "C",
@@ -1478,14 +1087,9 @@ canonical_inverse_aa_codes = {
     "TRP": "W",
     "TYR": "Y",
 }
-#: translation table for 1-letter codes --> *canonical* 3-letter codes.
-#: The table is used for :func:`convert_aa_code`.
 amino_acid_codes = {
     one: three for three, one in canonical_inverse_aa_codes.items()
 }
-#: non-default charge state amino acids or special charge state descriptions
-#: (Not fully synchronized with :class:`MDAnalysis.core.selection.ProteinSelection`.)
-# fmt: off
 alternative_inverse_aa_codes = {
     "HISA": "H", "HISB": "H", "HSE": "H", "HSD": "H", "HID": "H", "HIE": "H",
     "HIS1": "H", "HIS2": "H",
@@ -1495,11 +1099,6 @@ alternative_inverse_aa_codes = {
     "ARGN": "R",
     "CYSH": "C", "CYS1": "C", "CYS2": "C",
 }
-# fmt: on
-#: lookup table from 3/4 letter resnames to 1-letter codes. Note that non-standard residue names
-#: for tautomers or different protonation states such as HSE are converted to canonical 1-letter codes ("H").
-#: The table is used for :func:`convert_aa_code`.
-#: .. SeeAlso:: :data:`canonical_inverse_aa_codes` and :data:`alternative_inverse_aa_codes`
 inverse_aa_codes = {}
 inverse_aa_codes.update(canonical_inverse_aa_codes)
 inverse_aa_codes.update(alternative_inverse_aa_codes)
@@ -1542,8 +1141,6 @@ def convert_aa_code(x):
         raise ValueError(errmsg) from None
 
 
-#: Regular expression to match and parse a residue-atom selection; will match
-#: "LYS300:HZ1" or "K300:HZ1" or "K300" or "4GB300:H6O" or "4GB300" or "YaA300".
 RESIDUE = re.compile(
     r"""
                  (?P<aa>([ACDEFGHIKLMNPQRSTVWY])   # 1-letter amino acid
@@ -1562,51 +1159,8 @@ RESIDUE = re.compile(
 )
 
 
-# from GromacsWrapper cbook.IndexBuilder
 def parse_residue(residue):
-    """Process residue string.
-
-    Parameters
-    ----------
-    residue: str
-        The *residue* must contain a 1-letter or 3-letter or
-        4-letter residue string, a number (the resid) and
-        optionally an atom identifier, which must be separate
-        from the residue with a colon (":"). White space is
-        allowed in between.
-
-    Returns
-    -------
-    tuple
-        `(3-letter aa string, resid, atomname)`; known 1-letter
-        aa codes are converted to 3-letter codes
-
-    Examples
-    --------
-     - "LYS300:HZ1" --> ("LYS", 300, "HZ1")
-     - "K300:HZ1" --> ("LYS", 300, "HZ1")
-     - "K300" --> ("LYS", 300, None)
-     - "4GB300:H6O" --> ("4GB", 300, "H6O")
-     - "4GB300" --> ("4GB", 300, None)
-
-    """
-
-    # XXX: use _translate_residue() ....
-    m = RESIDUE.match(residue)
-    if not m:
-        raise ValueError(
-            "Selection {residue!r} is not valid (only 1/3/4 letter resnames, resid required).".format(
-                **vars()
-            )
-        )
-    resid = int(m.group("resid"))
-    residue = m.group("aa")
-    if len(residue) == 1:
-        resname = convert_aa_code(residue)  # only works for AA
-    else:
-        resname = residue  # use 3-letter for any resname
-    atomname = m.group("atom")
-    return (resname, resid, atomname)
+    pass
 
 
 def conv_float(s):
@@ -1622,9 +1176,6 @@ def conv_float(s):
         return s
 
 
-# A dummy, empty, cheaply-hashable object class to use with weakref caching.
-# (class object doesn't allow weakrefs to its instances, but user-defined
-#  classes do)
 class _CacheKey:
     pass
 
@@ -1671,33 +1222,6 @@ def cached(key, universe_validation=False):
         Added the `universe_validation` keyword.
     """
 
-    def cached_lookup(func):
-        @wraps(func)
-        def wrapper(self, *args, **kwargs):
-            try:
-                if universe_validation:  # Universe-level cache validation
-                    u_cache = self.universe._cache.setdefault("_valid", dict())
-                    # A WeakSet is used so that keys from out-of-scope/deleted
-                    # objects don't clutter it.
-                    valid_caches = u_cache.setdefault(key, weakref.WeakSet())
-                    try:
-                        if self._cache_key not in valid_caches:
-                            raise KeyError
-                    except AttributeError:  # No _cache_key yet
-                        # Must create a reference key for the validation set.
-                        # self could be used itself as a weakref but set()
-                        # requires hashing it, which can be slow for AGs. Using
-                        # id(self) fails because ints can't be weak-referenced.
-                        self._cache_key = _CacheKey()
-                        raise KeyError
-                return self._cache[key]
-            except KeyError:
-                self._cache[key] = ret = func(self, *args, **kwargs)
-                if universe_validation:
-                    valid_caches.add(self._cache_key)
-                return ret
-
-        return wrapper
 
     return cached_lookup
 
@@ -1739,12 +1263,7 @@ def unique_rows(arr, return_index=False):
     numpy.unique
 
     """
-    # From here, but adapted to handle any size rows
-    # https://mail.scipy.org/pipermail/scipy-user/2011-December/031200.html
 
-    # This seems to fail if arr.flags['OWNDATA'] is False
-    # this can occur when second dimension was created through broadcasting
-    # eg: idx = np.array([1, 2])[None, :]
     if not arr.flags["OWNDATA"]:
         arr = arr.copy()
 
@@ -1764,81 +1283,7 @@ def unique_rows(arr, return_index=False):
 
 
 def blocks_of(a, n, m):
-    """Extract a view of ``(n, m)`` blocks along the diagonal of the array `a`.
-
-    Parameters
-    ----------
-    a : numpy.ndarray
-        Input array, must be C contiguous and at least 2D.
-    n : int
-        Size of block in first dimension.
-    m : int
-        Size of block in second dimension.
-
-    Returns
-    -------
-    view : numpy.ndarray
-        A view of the original array with shape ``(nblocks, n, m)``, where
-        ``nblocks`` is the number of times the miniblocks of shape ``(n, m)``
-        fit in the original.
-
-    Raises
-    ------
-    ValueError
-        If the supplied `n` and `m` don't divide `a` into an integer number
-        of blocks or if `a` is not C contiguous.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from MDAnalysis.lib.util import blocks_of
-    >>> arr = np.arange(16).reshape(4, 4)
-    >>> view = blocks_of(arr, 2, 2)
-    >>> view[:] = 100
-    >>> arr
-    array([[100, 100,   2,   3],
-           [100, 100,   6,   7],
-           [  8,   9, 100, 100],
-           [ 12,  13, 100, 100]])
-
-    Notes
-    -----
-    `n`, `m` must divide `a` into an identical integer number of blocks. Please
-    note that if the block size is larger than the input array, this number will
-    be zero, resulting in an empty view!
-
-    Uses strides and therefore requires that the array is C contiguous.
-
-    Returns a view, so editing this modifies the original array.
-
-
-    .. versionadded:: 0.12.0
-
-    """
-    # based on:
-    # http://stackoverflow.com/a/10862636
-    # but generalised to handle non square blocks.
-    if not a.flags["C_CONTIGUOUS"]:
-        raise ValueError("Input array is not C contiguous.")
-
-    nblocks = a.shape[0] // n
-    nblocks2 = a.shape[1] // m
-
-    if not nblocks == nblocks2:
-        raise ValueError(
-            "Must divide into same number of blocks in both"
-            " directions.  Got {} by {}"
-            "".format(nblocks, nblocks2)
-        )
-
-    new_shape = (nblocks, n, m)
-    new_strides = (
-        n * a.strides[0] + m * a.strides[1],
-        a.strides[0],
-        a.strides[1],
-    )
-
-    return np.lib.stride_tricks.as_strided(a, new_shape, new_strides)
+    pass
 
 
 def group_same_or_consecutive_integers(arr):
@@ -1863,10 +1308,8 @@ def group_same_or_consecutive_integers(arr):
 
 
 class Namespace(dict):
-    """Class to allow storing attributes in new namespace."""
 
     def __getattr__(self, key):
-        # a.this causes a __getattr__ call for key = 'this'
         try:
             return dict.__getitem__(self, key)
         except KeyError:
@@ -1885,7 +1328,6 @@ class Namespace(dict):
 
     def __eq__(self, other):
         try:
-            # this'll allow us to compare if we're storing arrays
             assert_equal(self, other)
         except AssertionError:
             return False
@@ -1919,35 +1361,7 @@ def ltruncate_int(value, ndigits):
 
 
 def flatten_dict(d, parent_key=tuple()):
-    """Flatten a nested dict `d` into a shallow dict with tuples as keys.
-
-    Parameters
-    ----------
-    d : dict
-
-    Returns
-    -------
-    dict
-
-    Note
-    -----
-    Based on https://stackoverflow.com/a/6027615/
-    by user https://stackoverflow.com/users/1897/imran
-
-    .. versionadded:: 0.18.0
-    """
-
-    items = []
-    for k, v in d.items():
-        if type(k) != tuple:
-            new_key = parent_key + (k,)
-        else:
-            new_key = parent_key + k
-        if isinstance(v, dict):
-            items.extend(flatten_dict(v, new_key).items())
-        else:
-            items.append((new_key, v))
-    return dict(items)
+    pass
 
 
 def static_variables(**kwargs):
@@ -1977,26 +1391,10 @@ def static_variables(**kwargs):
     .. versionadded:: 0.19.0
     """
 
-    def static_decorator(func):
-        for kwarg in kwargs:
-            setattr(func, kwarg, kwargs[kwarg])
-        return func
 
     return static_decorator
 
 
-# In a lot of Atom/Residue/SegmentGroup methods such as center_of_geometry() and
-# the like, results are biased if the calling group is not unique, i.e., if it
-# contains duplicates.
-# We therefore raise a `DuplicateWarning` whenever an affected method is called
-# from a non-unique group. Since several of the affected methods involve calls
-# to other affected methods, simply raising a warning in every affected method
-# would potentially lead to a massive amount of warnings. This is exactly where
-# the `warn_if_unique` decorator below comes into play. It ensures that a
-# warning is only raised once for a method using this decorator, and suppresses
-# all such warnings that would potentially be raised in methods called by that
-# method. Of course, as it is generally the case with Python warnings, this is
-# *not threadsafe*.
 
 
 @static_variables(warned=False)
@@ -2019,43 +1417,6 @@ def warn_if_not_unique(groupmethod):
     .. versionadded:: 0.19.0
     """
 
-    @wraps(groupmethod)
-    def wrapper(group, *args, **kwargs):
-        # Proceed as usual if the calling group is unique or a DuplicateWarning
-        # has already been thrown:
-        if group.isunique or warn_if_not_unique.warned:
-            return groupmethod(group, *args, **kwargs)
-        # Otherwise, throw a DuplicateWarning and execute the method.
-        method_name = ".".join(
-            (group.__class__.__name__, groupmethod.__name__)
-        )
-        # Try to get the group's variable name(s):
-        caller_locals = inspect.currentframe().f_back.f_locals.items()
-        group_names = []
-        for name, obj in caller_locals:
-            try:
-                if obj is group:
-                    group_names.append("'{}'".format(name))
-            except:
-                pass
-        if not group_names:
-            group_name = "'unnamed {}'".format(group.__class__.__name__)
-        elif len(group_names) == 1:
-            group_name = group_names[0]
-        else:
-            group_name = " a.k.a. ".join(sorted(group_names))
-        group_repr = repr(group)
-        msg = (
-            "{}(): {} {} contains duplicates. Results might be biased!"
-            "".format(method_name, group_name, group_repr)
-        )
-        warnings.warn(message=msg, category=DuplicateWarning, stacklevel=2)
-        warn_if_not_unique.warned = True
-        try:
-            result = groupmethod(group, *args, **kwargs)
-        finally:
-            warn_if_not_unique.warned = False
-        return result
 
     return wrapper
 
@@ -2193,135 +1554,6 @@ def check_coords(*coord_names, **options):
             "positional arguments."
         )
 
-    def check_coords_decorator(func):
-        fname = func.__name__
-        code = func.__code__
-        argnames = code.co_varnames
-        nargs = len(code.co_varnames)
-        ndefaults = len(func.__defaults__) if func.__defaults__ else 0
-        # Create a tuple of positional argument names:
-        nposargs = code.co_argcount - ndefaults
-        posargnames = argnames[:nposargs]
-        # The check_coords() decorator is designed to work only for positional
-        # arguments:
-        for name in coord_names:
-            if name not in posargnames:
-                raise ValueError(
-                    "In decorator check_coords(): Name '{}' "
-                    "doesn't correspond to any positional "
-                    "argument of the decorated function {}()."
-                    "".format(name, func.__name__)
-                )
-
-        def _check_coords(coords, argname):
-            is_single = False
-            if isinstance(coords, np.ndarray):
-                if allow_single:
-                    if (coords.ndim not in (1, 2)) or (coords.shape[-1] != 3):
-                        errmsg = (
-                            f"{fname}(): {argname}.shape must be (3,) or "
-                            f"(n, 3), got {coords.shape}"
-                        )
-                        raise ValueError(errmsg)
-                    if coords.ndim == 1:
-                        is_single = True
-                        if convert_single:
-                            coords = coords[None, :]
-                else:
-                    if (coords.ndim != 2) or (coords.shape[1] != 3):
-                        errmsg = (
-                            f"{fname}(): {argname}.shape must be (n, 3) "
-                            f"got {coords.shape}"
-                        )
-                        raise ValueError(errmsg)
-                if enforce_dtype:
-                    try:
-                        coords = coords.astype(
-                            np.float32, order="C", copy=enforce_copy
-                        )
-                    except ValueError:
-                        errmsg = (
-                            f"{fname}(): {argname}.dtype must be"
-                            f"convertible to float32, got"
-                            f" {coords.dtype}."
-                        )
-                        raise TypeError(errmsg) from None
-                # coordinates should now be the right shape
-                ncoord = coords.shape[0]
-            else:
-                try:
-                    coords = coords.positions  # homogenise to a numpy array
-                    ncoord = coords.shape[0]
-                    if not allow_atomgroup:
-                        err = TypeError(
-                            "AtomGroup or other class with a"
-                            "`.positions` method supplied as an"
-                            "argument, but allow_atomgroup is"
-                            " False"
-                        )
-                        raise err
-                except AttributeError:
-                    raise TypeError(
-                        f"{fname}(): Parameter '{argname}' must be"
-                        f" a numpy.ndarray or an AtomGroup,"
-                        f" got {type(coords)}."
-                    )
-
-            return coords, is_single, ncoord
-
-        @wraps(func)
-        def wrapper(*args, **kwargs):
-            # Check for invalid function call:
-            if len(args) != nposargs:
-                # set marker for testing purposes:
-                wrapper._invalid_call = True
-                if len(args) > nargs:
-                    # too many arguments, invoke call:
-                    return func(*args, **kwargs)
-                for name in posargnames[: len(args)]:
-                    if name in kwargs:
-                        # duplicate argument, invoke call:
-                        return func(*args, **kwargs)
-                for name in posargnames[len(args) :]:
-                    if name not in kwargs:
-                        # missing argument, invoke call:
-                        return func(*args, **kwargs)
-                for name in kwargs:
-                    if name not in argnames:
-                        # unexpected kwarg, invoke call:
-                        return func(*args, **kwargs)
-                # call is valid, unset test marker:
-                wrapper._invalid_call = False
-            args = list(args)
-            ncoords = []
-            all_single = allow_single
-            for name in coord_names:
-                idx = posargnames.index(name)
-                if idx < len(args):
-                    args[idx], is_single, ncoord = _check_coords(
-                        args[idx], name
-                    )
-                    all_single &= is_single
-                    ncoords.append(ncoord)
-                else:
-                    kwargs[name], is_single, ncoord = _check_coords(
-                        kwargs[name], name
-                    )
-                    all_single &= is_single
-                    ncoords.append(ncoord)
-            if check_lengths_match and ncoords:
-                if ncoords.count(ncoords[0]) != len(ncoords):
-                    raise ValueError(
-                        "{}(): {} must contain the same number of "
-                        "coordinates, got {}."
-                        "".format(fname, ", ".join(coord_names), ncoords)
-                    )
-            # If all input coordinate arrays were 1-d, so should be the output:
-            if all_single and reduce_result_if_single:
-                return func(*args, **kwargs)[0]
-            return func(*args, **kwargs)
-
-        return wrapper
 
     return check_coords_decorator
 
@@ -2341,46 +1573,15 @@ def check_atomgroup_not_empty(groupmethod):
     .. versionadded:: 2.4.0
     """
 
-    @wraps(groupmethod)
-    def wrapper(group, *args, **kwargs):
-        # Throw error if the group is empty.
-        if not group.atoms:
-            raise ValueError("AtomGroup is empty.")
-        # Proceed as usual if the calling group is not empty.
-        else:
-            result = groupmethod(group, *args, **kwargs)
-        return result
 
     return wrapper
 
 
-# ------------------------------------------------------------------
-#
-# our own deprecate function, derived from numpy (see
-# https://github.com/MDAnalysis/mdanalysis/pull/1763#issuecomment-403231136)
-#
-# From numpy/lib/utils.py 1.14.5 (used under the BSD 3-clause licence,
-# https://www.numpy.org/license.html#license) and modified
 
 
-def _set_function_name(func, name):
-    func.__name__ = name
-    return func
 
 
 class _Deprecate(object):
-    """
-    Decorator class to deprecate old functions.
-
-    Refer to `deprecate` for details.
-
-    See Also
-    --------
-    deprecate
-
-
-    .. versionadded:: 0.19.0
-    """
 
     def __init__(
         self,
@@ -2436,19 +1637,11 @@ class _Deprecate(object):
             warn_message += "\n" + message
 
         def newfunc(*args, **kwds):
-            """This function is deprecated."""
-            warnings.warn(warn_message, DeprecationWarning, stacklevel=2)
-            return func(*args, **kwds)
+            pass
 
         newfunc = _set_function_name(newfunc, old_name)
 
-        # Build the doc string
-        # First line: func is deprecated, use newfunc instead!
-        # Normal docs follows.
-        # Last: .. deprecated::
 
-        # make sure that we do not mess up indentation, otherwise sphinx
-        # docs do not build properly
         try:
             doc = dedent_docstring(func.__doc__)
         except TypeError:
@@ -2559,9 +1752,6 @@ def deprecate(*args, **kwargs):
     .. versionadded:: 0.19.0
 
     """
-    # Deprecate may be run as a function or as a decorator
-    # If run as a function, we initialise the decorator class
-    # and execute its __call__ method.
 
     if args:
         fn = args[0]
@@ -2571,37 +1761,10 @@ def deprecate(*args, **kwargs):
         return _Deprecate(*args, **kwargs)
 
 
-#
-# ------------------------------------------------------------------
 
 
 def dedent_docstring(text):
-    """Dedent typical python doc string.
-
-    Parameters
-    ----------
-    text : str
-        string, typically something like ``func.__doc__``.
-
-    Returns
-    -------
-    str
-        string with the leading common whitespace removed from each
-        line
-
-    See Also
-    --------
-    textwrap.dedent
-
-
-    .. versionadded:: 0.19.0
-    """
-    lines = text.splitlines()
-    if len(lines) < 2:
-        return text.lstrip()
-
-    # treat first line as special (typically no leading whitespace!) which messes up dedent
-    return lines[0].lstrip() + "\n" + textwrap.dedent("\n".join(lines[1:]))
+    pass
 
 
 def check_box(box):
@@ -2682,23 +1845,6 @@ def store_init_arguments(func):
     """
     sig = inspect.signature(func)
 
-    @functools.wraps(func)
-    def wrapper(self, *args, **kwargs):
-        if not hasattr(self, "_kwargs"):
-            arg_values = sig.bind(self, *args, **kwargs)
-            arg_values.apply_defaults()
-            self._kwargs = {}
-            for key, arg in arg_values.arguments.items():
-                if key != "self":
-                    if key == "kwargs":
-                        for k, v in arg.items():
-                            self._kwargs[k] = v
-                    elif key == "args":
-                        if len(arg) > 0:
-                            self._kwargs[key] = arg
-                    else:
-                        self._kwargs[key] = arg
-        return func(self, *args, **kwargs)
 
     return wrapper
 

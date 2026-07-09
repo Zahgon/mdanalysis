@@ -1,46 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-MOL2 file format --- :mod:`MDAnalysis.coordinates.MOL2`
-========================================================
-
-Classes to read Tripos_ molecule structure format (MOL2_) coordinate
-and topology files. Used by the DOCK_ docking code.
-
-.. _MOL2: http://www.tripos.com/data/support/mol2.pdf
-.. _Tripos: http://www.tripos.com/
-.. _DOCK: http://dock.compbio.ucsf.edu/
-
-
-Classes
--------
-
-.. autoclass:: MOL2Parser
-   :members:
-   :inherited-members:
-
-"""
 import os
 import numpy as np
 
@@ -65,78 +23,6 @@ import warnings
 
 
 class MOL2Parser(TopologyReaderBase):
-    """Reads topology from a Tripos_ MOL2_ file.
-
-    Creates the following Attributes:
-     - Atomids
-     - Atomnames
-     - Atomtypes
-     - Charges
-     - Resids
-     - Resnames
-     - Bonds
-     - Elements
-
-
-    .. note::
-
-        By default, masses will be guessed on Universe creation.
-        This may change in release 3.0.
-        See :ref:`Guessers` for more information.
-
-
-    Notes
-    -----
-    Elements are obtained directly from the SYBYL atom types. If some atoms have
-    unknown atom types, they will be assigned an empty element record. If all
-    atoms have unknown atom types, the elements attribute will not be set.
-
-    Dealing with optional fields:
-
-      1. ``resid`` will set to 1 when not provided.
-
-      2. If no atoms have ``resname`` field, resnames attribute will not be set;
-         If some atoms have ``resname`` while some do not,
-         :exc:`ValueError` will occur.
-
-      3. If "NO_CHARGES" shows up in "@<TRIPOS>MOLECULE" section
-         and no atoms have the ``charge`` field, charges attribute will not be set;
-         If "NO_CHARGES" shows up while ``charge`` field appears,
-         :exc:`ValueError` will occur;
-         If a charge model is specified while some atoms don't have ``charge``,
-         :exc:`ValueError` will occur as well.
-
-    Raises
-    ------
-    ValueError
-      If some atoms have the optional field ``resname`` (aka ``subst_name``)
-      while some do not.
-
-    ValueError
-      If "NO_CHARGES" shows up in "@<TRIPOS>MOLECULE" section while
-      some atoms have the optional field ``charge``.
-
-    ValueError
-      If a charge model is specified in "@<TRIPOS>MOLECULE" section while
-      some atoms do not have the optional field ``charge``.
-
-
-    .. versionchanged:: 0.9
-       Now subclasses TopologyReaderBase
-    .. versionchanged:: 0.20.0
-       Allows for comments at the top of the file
-       Ignores status bit strings
-    .. versionchanged:: 2.0.0
-       Bonds attribute is not added if no bonds are present in MOL2 file
-    .. versionchanged:: 2.0.0
-       Parse elements from atom types.
-    .. versionchanged:: 2.2.0
-       Read MOL2 files with optional columns omitted.
-    .. versionchanged:: 2.8.0
-        Removed mass guessing (attributes guessing takes place now
-        through universe.guess_TopologyAttrs() API).
-
-    """
 
     format = "MOL2"
 
@@ -151,7 +37,6 @@ class MOL2Parser(TopologyReaderBase):
 
         with openany(self.filename) as f:
             for i, line in enumerate(f):
-                # found new molecules
                 if "@<TRIPOS>MOLECULE" in line:
                     if len(blocks):
                         break
@@ -249,7 +134,6 @@ class MOL2Parser(TopologyReaderBase):
                 invalid_elements.add(at)
                 validated_elements[i] = ""
 
-        # Print single warning for all unknown elements, if any
         if invalid_elements:
             warnings.warn(
                 "Unknown elements found for some "
@@ -291,12 +175,10 @@ class MOL2Parser(TopologyReaderBase):
 
         attrs.append(Segids(np.array(["SYSTEM"], dtype=object)))
 
-        # don't add Bonds if there are none (Issue #3057)
         if bond_lines:
             bonds = []
             bondorder = []
             for b in bond_lines:
-                # bond_type can be: 1, 2, am, ar
                 bid, a0, a1, bond_type = b.split()[:4]
 
                 a0, a1 = int(a0) - 1, int(a1) - 1

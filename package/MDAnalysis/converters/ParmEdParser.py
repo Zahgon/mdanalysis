@@ -1,91 +1,4 @@
-# -*- Mode: python; tab-width: 4; indent-tabs-mode:nil; coding:utf-8 -*-
-# vim: tabstop=4 expandtab shiftwidth=4 softtabstop=4
-#
-# MDAnalysis --- https://www.mdanalysis.org
-# Copyright (c) 2006-2017 The MDAnalysis Development Team and contributors
-# (see the file AUTHORS for the full list of names)
-#
-# Released under the Lesser GNU Public Licence, v2.1 or any higher version
-#
-# Please cite your use of MDAnalysis in published work:
-#
-# R. J. Gowers, M. Linke, J. Barnoud, T. J. E. Reddy, M. N. Melo, S. L. Seyler,
-# D. L. Dotson, J. Domanski, S. Buchoux, I. M. Kenney, and O. Beckstein.
-# MDAnalysis: A Python package for the rapid analysis of molecular dynamics
-# simulations. In S. Benthall and S. Rostrup editors, Proceedings of the 15th
-# Python in Science Conference, pages 102-109, Austin, TX, 2016. SciPy.
-# doi: 10.25080/majora-629e541a-00e
-#
-# N. Michaud-Agrawal, E. J. Denning, T. B. Woolf, and O. Beckstein.
-# MDAnalysis: A Toolkit for the Analysis of Molecular Dynamics Simulations.
-# J. Comput. Chem. 32 (2011), 2319--2327, doi:10.1002/jcc.21787
-#
 
-"""
-ParmEd topology parser --- :mod:`MDAnalysis.converters.ParmEdParser`
-====================================================================
-
-Converts a `ParmEd <https://parmed.github.io/ParmEd/html>`_
-:class:`parmed.structure.Structure` into a :class:`MDAnalysis.core.Topology`.
-
-
-Example
--------
-
-If you want to use an MDAnalysis-written ParmEd structure for simulation
-in ParmEd, you need to first read your files with ParmEd to include the
-necessary topology parameters. ::
-
-    >>> import parmed as pmd
-    >>> import MDAnalysis as mda
-    >>> from MDAnalysis.tests.datafiles import PRM7_ala2, RST7_ala2
-    >>> prm = pmd.load_file(PRM7_ala2, RST7_ala2)
-    >>> prm
-    <AmberParm 3026 atoms; 1003 residues; 3025 bonds; PBC (orthogonal); parametrized>
-
-We can then convert this to an MDAnalysis structure, select only the
-protein atoms, and then convert it back to ParmEd. ::
-
-    >>> u = mda.Universe(prm)
-    >>> u
-    <Universe with 3026 atoms>
-    >>> prot = u.select_atoms('protein')
-    >>> prm_prot = prot.convert_to('PARMED')
-    >>> prm_prot
-    <Structure 23 atoms; 2 residues; 22 bonds; PBC (orthogonal); parametrized>
-
-From here you can create an OpenMM simulation system and minimize the
-energy. ::
-
-    >>> import openmm as mm
-    >>> import openmm.app as app
-    >>> from parmed import unit as u
-    >>> system = prm_prot.createSystem(nonbondedMethod=app.NoCutoff,
-    ...                                constraints=app.HBonds,
-    ...                                implicitSolvent=app.GBn2)
-    >>> integrator = mm.LangevinIntegrator(
-    ...                         300*u.kelvin,       # Temperature of heat bath
-    ...                         1.0/u.picoseconds,  # Friction coefficient
-    ...                         2.0*u.femtoseconds, # Time step
-    ... )
-    >>> sim = app.Simulation(prm_prot.topology, system, integrator)
-    >>> sim.context.setPositions(prm_prot.positions)
-    >>> sim.minimizeEnergy(maxIterations=500)
-
-Now you can continue on and run a simulation, if you wish.
-
-Classes
--------
-
-.. autoclass:: ParmEdParser
-   :members:
-   :inherited-members:
-
-.. versionchanged:: 2.0.0
-   The ParmEdParser class was moved from :mod:`~MDAnalysis.topology` to
-   :mod:`~MDAnalysis.converters`
-
-"""
 import logging
 import numpy as np
 
@@ -133,24 +46,12 @@ def squash_identical(values):
 
 
 class ParmEdParser(TopologyReaderBase):
-    """
-    For ParmEd structures
-    """
 
     format = "PARMED"
 
     @staticmethod
     def _format_hint(thing):
-        """Can this Parser read object *thing*?
-
-        .. versionadded:: 1.0.0
-        """
-        try:
-            import parmed as pmd
-        except ImportError:  # if no parmed, probably not parmed
-            return False
-        else:
-            return isinstance(thing, pmd.Structure)
+        pass
 
     def parse(self, **kwargs):
         """Parse PARMED into Topology
@@ -167,7 +68,6 @@ class ParmEdParser(TopologyReaderBase):
         """
         structure = self.filename
 
-        #### === ATOMS === ####
         names = []
         masses = []
         charges = []
@@ -231,7 +131,6 @@ class ParmEdParser(TopologyReaderBase):
             except KeyError:
                 elements.append("")
 
-        # Make Atom TopologyAttrs
         for vals, Attr, dtype in (
             (names, Atomnames, object),
             (masses, Masses, np.float32),
@@ -272,7 +171,6 @@ class ParmEdParser(TopologyReaderBase):
         n_segments = len(segids)
         attrs.append(Segids(segids))
 
-        #### === OTHERS === ####
         bond_values = {}
         bond_types = []
         bond_orders = []
